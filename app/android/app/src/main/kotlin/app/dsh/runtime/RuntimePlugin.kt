@@ -92,14 +92,15 @@ class RuntimePlugin :
                 if (sessionId == null) {
                     result.error("session_invalid_request", null, null)
                 } else {
-                    val removed = controller.deleteSession(project, sessionId)
-                    if (removed == null) result.error("session_delete_failed", null, null)
-                    else result.success(mapOf(
-                        "project" to removed.project,
-                        "sessionId" to removed.sessionId,
-                        "bytes" to removed.bytes,
-                        "files" to removed.files,
-                    ))
+                    controller.deleteSession(project, sessionId) { removed, error ->
+                        if (removed == null) result.error(error ?: "session_delete_failed", null, null)
+                        else result.success(mapOf(
+                            "project" to removed.project,
+                            "sessionId" to removed.sessionId,
+                            "bytes" to removed.bytes,
+                            "files" to removed.files,
+                        ))
+                    }
                 }
             }
             "publishDiagnostics" -> {

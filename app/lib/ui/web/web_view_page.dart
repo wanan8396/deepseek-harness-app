@@ -21,6 +21,7 @@ import 'web_back.dart';
 import 'web_file_chooser.dart';
 import 'web_handle.dart';
 import 'local_settings_document.dart';
+import 'local_session_deletion.dart';
 import 'startup_cover.dart';
 import 'web_navigation.dart';
 import 'web_target.dart';
@@ -831,11 +832,6 @@ class _WebViewPageState extends State<WebViewPage> {
         if (widget.dshWeb) controller.addJavaScriptChannel('DshAppSidebar', onMessageReceived: _onSidebar),
         if (_guestReadable)
           controller.addJavaScriptChannel(
-            'DshAppSessions',
-            onMessageReceived: (_) => unawaited(_sendDeletableSessions(controller)),
-          ),
-        if (_guestReadable)
-          controller.addJavaScriptChannel(
             'DshAppSessionDelete',
             onMessageReceived: (message) => unawaited(_onSessionDelete(controller, message)),
           ),
@@ -1171,40 +1167,13 @@ class _WebViewPageState extends State<WebViewPage> {
     }
   }
 
-  /// Answers the page's `DshAppSessions` request with what the shell would delete.
-  Future<void> _sendDeletableSessions(WebViewController controller) async {
-    if (!mounted || controller != _controller || !_guestReadable) return;
-    var projects = <String, List<String>>{};
-    try {
-      final raw = await _runtime.invokeMethod<Map<Object?, Object?>>('listDeletableSessions');
-      if (raw != null) {
-        for (final entry in raw.entries) {
-          final ids = entry.value;
-          projects['${entry.key}'] = ids is List ? [for (final id in ids) '$id'] : const [];
-        }
-      }
-    } catch (_) {
-      projects = <String, List<String>>{};
-    }
-    if (!mounted || controller != _controller) return;
-    try {
-      await controller.runJavaScript(
-        'window.__dshAppSessionsList && window.__dshAppSessionsList(${jsonEncode({'projects': projects})})',
-      );
-    } catch (_) {
-      // A page that navigated away has nothing to answer.
-    }
-  }
-
   /// One deletion, from the page's confirmation to the shell's answer.
   Future<void> _onSessionDelete(WebViewController controller, JavaScriptMessage message) async {
     if (!mounted || controller != _controller || !_guestReadable) return;
-    String? project;
     String? sessionId;
     try {
       final value = jsonDecode(message.message);
       if (value is Map) {
-        project = value['project'] as String?;
         sessionId = value['sessionId'] as String?;
       }
     } catch (_) {
@@ -1212,17 +1181,7 @@ class _WebViewPageState extends State<WebViewPage> {
     }
     if (sessionId == null) return;
 
-    Object? answer;
-    try {
-      // A shell-side refusal (unknown Session, linked path) returns null here.
-      final removed = await _runtime
-          .invokeMethod<Map<Object?, Object?>>('deleteSession', {'project': project, 'sessionId': sessionId});
-      answer = removed == null
-          ? {'ok': false, 'sessionId': sessionId, 'message': '会话没有被删除，请刷新后重试。'}
-          : {'ok': true, 'sessionId': sessionId, 'bytes': removed['bytes'], 'files': removed['files']};
-    } catch (_) {
-      answer = {'ok': false, 'sessionId': sessionId, 'message': '会话没有被删除，请刷新后重试。'};
-    }
+    final answer = await LocalSessionDeletion(channel: _runtime).delete(sessionId);
     if (!mounted || controller != _controller) return;
     try {
       await controller.runJavaScript('window.__dshAppSessionDeleted && window.__dshAppSessionDeleted(${jsonEncode(answer)})');

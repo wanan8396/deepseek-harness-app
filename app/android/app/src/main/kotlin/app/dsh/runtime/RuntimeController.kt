@@ -254,23 +254,45 @@ class RuntimeController private constructor(private val app: Context) : DshProce
 
     /** Session directories the deletion would accept, for the page's list. */
     fun listDeletableSessions(): Map<String, List<String>> = try {
-        if (!installer.isCurrent()) emptyMap() else SessionDeletion.list(installer.rootfs)
+        if (!installer.isCurrent()) emptyMap() else SessionDeletion.list(installer.rootfs,
+            if (currentModeSafe()) SessionDeletion.Home.SAFE else SessionDeletion.Home.NORMAL)
     } catch (_: Exception) {
         emptyMap()
     }
 
-    /**
-     * Removes one Session directory; null when the runtime is absent. [project]
-     * may be empty: a Session id is unique, so the shell finds its project and
-     * the caller does not have to know it.
-     */
-    fun deleteSession(project: String, sessionId: String): SessionDeletion.Removed? = try {
-        if (!installer.isCurrent()) null else {
-            val owner = if (project.isNotEmpty()) project else SessionDeletion.projectOf(installer.rootfs, sessionId)
-            if (owner == null) null else SessionDeletion.delete(installer.rootfs, owner, sessionId)
+    /** One profile-bound deletion on the runtime worker, with stable pathless errors. */
+    fun deleteSession(project: String, sessionId: String, done: (SessionDeletion.Removed?, String?) -> Unit) {
+        val origin = synchronized(this) {
+            process?.takeIf { phase == Phase.RUNNING && !resetting && stopGen < runGen }
+                ?.let { Triple(runGen, it, runSafe) }
         }
-    } catch (_: Exception) {
-        null
+        if (origin == null) { done(null, "runtime_unavailable"); return }
+        worker.execute {
+            val outcome = runCatching {
+                synchronized(this) {
+                    if (runGen != origin.first || process !== origin.second || runSafe != origin.third ||
+                        phase != Phase.RUNNING || resetting || stopGen >= origin.first) {
+                        throw SessionDeletion.Failure("session_runtime_changed")
+                    }
+                }
+                SessionDeletion.validateRequest(project, sessionId)
+                if (!installer.isCurrent()) throw SessionDeletion.Failure("runtime_unavailable")
+                if (origin.second.rooted) {
+                    val access = RootAccess.peek() ?: throw SessionDeletion.Failure("session_access_unavailable")
+                    access.deleteSession(origin.first, project, sessionId)
+                } else {
+                    SessionDeletion.resolveAndDelete(installer.rootfs, project, sessionId,
+                        if (origin.third) SessionDeletion.Home.SAFE else SessionDeletion.Home.NORMAL)
+                }
+            }
+            main.post {
+                outcome.fold(onSuccess = { done(it, null) }, onFailure = {
+                    val code = SessionDeletion.errorCode(it)
+                    log("[dsh-app] session deletion failed: $code", "system")
+                    done(null, code)
+                })
+            }
+        }
     }
 
     /** User-written Web bridge for [bridge], or null to keep the bundled asset. */

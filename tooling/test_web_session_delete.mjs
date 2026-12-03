@@ -30,7 +30,7 @@ function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会
   t.after(() => dom.window.close());
   const w = dom.window, d = w.document, menu = d.getElementById('menu');
   const opener = d.querySelector('[data-context-menu-trigger]');
-  const sent = [], frames = [];
+  const sent = [], frames = [], inventories = [];
   const selectedKey = 'dsh.sessions.current';
   w.localStorage.setItem(selectedKey, JSON.stringify({ sessionId: selected }));
   d.querySelector('.row_title').textContent = title;
@@ -77,9 +77,9 @@ function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会
     if (throws) throw Error('unavailable');
     sent.push(JSON.parse(message));
   } };
-  w.DshAppSessions = { postMessage() {
-    w.__dshAppSessionsList({ projects: { project: [selected, target] } });
-  } };
+  // A Root-created project may be invisible to the Android app UID. The menu
+  // must not depend on or request a stale app-side filesystem inventory.
+  w.DshAppSessions = { postMessage(message) { inventories.push(message); } };
   w.confirm = w.alert = () => assert.fail('No browser prompt should be used');
   w.requestAnimationFrame = (fn) => frames.push(fn);
   w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
@@ -103,7 +103,7 @@ function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会
   w.eval(script);
   w.eval(script);
   flush();
-  return { w, d, opener, selectedKey, sent, errors, flush, store, workspace, removed, listeners,
+  return { w, d, opener, selectedKey, sent, inventories, errors, flush, store, workspace, removed, listeners,
     get clears() { return clears; },
     get outside() { return outside; },
     get dialog() { return d.querySelector('dialog[open]'); },
@@ -143,9 +143,24 @@ for (const resolve of ['fiber', 'fiber-only', 'long-press']) {
     h.open();
     assert.equal(h.dialog.querySelector('.dsh-session-dialog-target').textContent, title);
     h.submit.click();
-    assert.deepEqual(h.sent, [{ project: 'project', sessionId: target }]);
+    assert.deepEqual(h.sent, [{ project: '', sessionId: target }]);
   });
 }
+
+test('a Root-owned or newly moved session does not depend on an app-side inventory', (t) => {
+  const h = fixture(t);
+  h.w.__dshAppSessionDelete(); h.flush();
+  assert.deepEqual(h.inventories, []);
+  h.open(); h.submit.click();
+  assert.deepEqual(h.sent, [{ project: '', sessionId: target }]);
+  h.w.__dshAppSessionDeleted({ ok: false, sessionId: target, message: '本机 Root 文件访问通道已断开' });
+  assert.match(h.dialog.querySelector('[role=status]').textContent, /Root 文件访问通道/);
+  h.submit.click();
+  assert.deepEqual(h.sent, [
+    { project: '', sessionId: target }, { project: '', sessionId: target },
+  ]);
+  assert.deepEqual(h.inventories, []);
+});
 
 test('an unowned menu displays an error rather than guessing at the selected row', (t) => {
   const h = fixture(t, { resolve: 'none' });
@@ -180,7 +195,7 @@ test('confirm sends once, preserves another selected session, and shows errors i
   assert.deepEqual(h.sent, []);
   h.submit.click();
   h.submit.click();
-  assert.deepEqual(h.sent, [{ project: 'project', sessionId: target }]);
+  assert.deepEqual(h.sent, [{ project: '', sessionId: target }]);
   assert.equal(h.submit.disabled, true);
   assert.equal(h.dismiss.textContent, '关闭');
   h.w.__dshAppSessionDeleted({ ok: false, sessionId: selected, message: 'unrelated' });

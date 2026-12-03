@@ -1,6 +1,7 @@
 package app.dsh.rootruntime
 
 import app.dsh.wire.Frames
+import app.dsh.runtime.SessionDeletion
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -107,6 +108,37 @@ class RootRuntimeTest {
             }
         }
     }
+    @Test fun sessionDeletionReusesOnlyTheVerifiedLiveRootPipeWithoutRecovery() {
+        withAccess { access, _, trace ->
+            access.beginRuntime(1)
+            try { access.deleteSession(1, "", "ab".repeat(16)); fail() }
+            catch (error: SessionDeletion.Failure) { assertEquals("session_access_unavailable", error.code) }
+            assertFalse(trace.exists())
+            assertNotNull(access.prepareLaunch(trace.parentFile))
+            access.launched(1, true)
+            val removed = access.deleteSession(1, "", "ab".repeat(16))
+            assertEquals("project", removed.project); assertEquals("ab".repeat(16), removed.sessionId)
+            assertEquals(listOf("probe", "sessionDelete"), trace.readLines())
+            try { access.deleteSession(2, "", "ab".repeat(16)); fail() }
+            catch (error: SessionDeletion.Failure) { assertEquals("session_access_unavailable", error.code) }
+            access.launched(1, false)
+            try { access.deleteSession(1, "", "ab".repeat(16)); fail() }
+            catch (error: SessionDeletion.Failure) { assertEquals("session_access_unavailable", error.code) }
+            assertEquals(listOf("probe", "sessionDelete"), trace.readLines())
+        }
+    }
+
+    @Test fun sessionDeletionErrorsArePreservedWithoutClosingTheRuntime() {
+        val (pipe, child) = fake("sessionFailure")
+        try {
+            pipe.probe(true, 3000)
+            try { pipe.deleteSession("", "ab".repeat(16)); fail() }
+            catch (error: SessionDeletion.Failure) { assertEquals("session_path_unsafe", error.code) }
+            assertTrue(pipe.alive())
+            assertTrue(RootRuntimeProtocol.accepted(pipe.probe(true, 3000)))
+        } finally { pipe.close(); assertTrue(child.waitFor(3, TimeUnit.SECONDS)) }
+    }
+
     private fun withAccess(modes: List<String> = listOf("running"), block: (RootRuntimeAccess, File, File) -> Unit) {
         val dir = java.nio.file.Files.createTempDirectory("root-auto-start").toFile()
         val marker = File(dir, "marker")
@@ -233,6 +265,10 @@ object RootRuntimeFakeChild {
                     if (mode != "missingBoot") put("bootId", if (mode == "invalidBoot") "invalid" else "11111111-2222-4333-8444-555555555555")
                     if (mode == "denied") put("error", "root_denied")
                     if (request.getString("op") == "recover") { put("retireMs", 23L); put("repairMs", 523L) }
+                    if (request.getString("op") == "sessionDelete") {
+                        if (mode == "sessionFailure") { put("ok", false); put("error", "session_path_unsafe") }
+                        else { put("project", "project"); put("sessionId", request.getString("sessionId")); put("bytes", 7L); put("files", 1) }
+                    }
                 })
             if (request.getString("op") == "emit") {
                 send(JSONObject().put("event", "stdout").put("data", Base64.getEncoder().encodeToString("OUT\n".toByteArray())))

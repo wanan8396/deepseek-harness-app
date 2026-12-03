@@ -2,6 +2,7 @@ package app.dsh.rootruntime
 
 import android.content.Context
 import android.os.Process
+import app.dsh.runtime.SessionDeletion
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -42,6 +43,15 @@ internal class RootRuntimeAccess(
         launchPrepared = false; launchCandidate = null
         pending?.close(); pending = null; session?.close(); session = null; verified = false; state = "disconnected"
         error = if (Files.exists(marker.toPath(), NOFOLLOW_LINKS)) "root_cleanup_pending" else null
+    }
+
+    /** Reuse only the live, verified runtime pipe; never probe or retire a namespace for deletion. */
+    fun deleteSession(gen: Int, project: String, sessionId: String): SessionDeletion.Removed {
+        SessionDeletion.validateRequest(project, sessionId)
+        val pipe = synchronized(guard) {
+            if (runtimeGeneration != gen || mode != "root" || !verified) null else session?.takeIf { it.alive() }
+        } ?: throw SessionDeletion.Failure("session_access_unavailable")
+        return pipe.deleteSession(project, sessionId)
     }
 
     fun recoverBeforeGuestWrites(rootfs: File, timing: ((String, Long) -> Unit)? = null) {

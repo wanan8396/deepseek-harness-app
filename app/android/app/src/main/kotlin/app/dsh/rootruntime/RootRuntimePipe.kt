@@ -1,6 +1,7 @@
 package app.dsh.rootruntime
 
 import app.dsh.wire.Frames
+import app.dsh.runtime.SessionDeletion
 import app.dsh.wire.shellHelperEnvironment
 import org.json.JSONObject
 import java.io.Closeable
@@ -107,6 +108,18 @@ internal class RootRuntimePipe private constructor(private val process: Process)
         val reply = exchange(plan.json().put("op", "recover"), 120_000)
         if (!reply.optBoolean("ok")) throw IOException("root_cleanup_blocked")
         return reply
+    }
+
+    fun deleteSession(project: String, sessionId: String): SessionDeletion.Removed {
+        SessionDeletion.validateRequest(project, sessionId)
+        val reply = try {
+            exchange(JSONObject().put("op", "sessionDelete").put("project", project).put("sessionId", sessionId), 30_000)
+        } catch (_: IOException) { throw SessionDeletion.Failure("session_access_unavailable") }
+        if (!reply.optBoolean("ok")) {
+            val code = reply.optString("error").takeIf { it.matches(Regex("sessions?_[a-z_]+")) } ?: "session_delete_failed"
+            throw SessionDeletion.Failure(code)
+        }
+        return SessionDeletion.Removed(reply.getString("project"), reply.getString("sessionId"), reply.getLong("bytes"), reply.getInt("files"))
     }
 
     /** EOF asks the supervisor to retire only its namespace and finish ownership repair. */

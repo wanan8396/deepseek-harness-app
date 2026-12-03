@@ -69,53 +69,14 @@
     };
   }
 
-  // Session id -> project for everything the shell will accept, fetched once
-  // per pass so the menu can refuse a Session that is not on disk.
-  var known = null;
-  var loading = null;
-  function load() {
-    if (known) return Promise.resolve(known);
-    if (loading) return loading;
-    loading = new Promise(function (resolve) {
-      try {
-        if (!window.DshAppSessions) return resolve(null);
-        window.DshAppSessions.postMessage('list');
-      } catch (e) {
-        resolve(null);
-      }
-    });
-    return loading;
-  }
-
-  var pendingList = null;
-  window.__dshAppSessionsList = function (payload) {
-    try {
-      var value = typeof payload === 'string' ? JSON.parse(payload) : payload;
-      known = (value && value.projects) || {};
-      if (pendingList) {
-        pendingList(known);
-        pendingList = null;
-      }
-      loading = null;
-    } catch (e) {
-      loading = null;
-    }
-  };
-
-  function projectOf(sessionId) {
-    if (!known) return null;
-    var names = Object.keys(known);
-    for (var i = 0; i < names.length; i++) {
-      var ids = known[names[i]];
-      if (Array.isArray(ids) && ids.indexOf(sessionId) >= 0) return names[i];
-    }
-    return null;
-  }
-
-  function ask(project, sessionId) {
+  // Resolve the project on the native worker at confirmation time. A page can
+  // stay open while sessions move, and Android's app UID cannot enumerate
+  // directories created with mode 0700 by a running Root engine. Do not cache
+  // that inventory or scan the entire sessions tree on every DOM mutation.
+  function ask(sessionId) {
     if (!CHANNEL) return false;
     try {
-      CHANNEL.postMessage(JSON.stringify({ project: project, sessionId: sessionId }));
+      CHANNEL.postMessage(JSON.stringify({ project: '', sessionId: sessionId }));
       return true;
     } catch (e) {
       return false;
@@ -309,8 +270,7 @@
         dismiss.textContent = '关闭';
         status.removeAttribute('data-error');
         status.textContent = '删除请求已提交，关闭此弹窗不会取消删除。';
-        // The shell resolves the project again if the list is stale or missing.
-        if (!ask(projectOf(session.id) || '', session.id)) deleteFailed(FAILED);
+        if (!ask(session.id)) deleteFailed(FAILED);
       });
     }
     document.body.appendChild(dialog);
@@ -356,7 +316,6 @@
     var value;
     try { value = typeof payload === 'string' ? JSON.parse(payload) : payload; } catch (e) {}
     if (value && value.sessionId && value.sessionId !== pendingDelete.id) return;
-    known = null;
     if (!value || value.ok !== true || value.sessionId !== pendingDelete.id) {
       deleteFailed(value && typeof value.message === 'string' ? value.message : FAILED);
       return;
@@ -522,7 +481,6 @@
       queued = false;
       if (!sessionAdapter || !sessionList) resolveSessionAdapter(null);
       decorate();
-      load();
     });
   }
 

@@ -3,6 +3,7 @@ package app.dsh.rootruntime
 import android.os.Process
 import android.system.Os
 import app.dsh.wire.Frames
+import app.dsh.runtime.SessionDeletion
 import org.json.JSONObject
 import java.io.FileDescriptor
 import java.io.FileOutputStream
@@ -24,6 +25,7 @@ object RootLaunchMain {
         var child: java.lang.Process? = null
         var worker: Thread? = null
         var closing = false
+        var sessions: RootSessionOperations? = null
         output.write(Frames.MAGIC); output.flush()
         try {
             while (true) {
@@ -70,6 +72,20 @@ object RootLaunchMain {
                             }
                         } catch (_: Exception) { reply(false, "root_cleanup_blocked") }
                     }
+                    "sessionDelete" -> {
+                        synchronized(guard) {
+                            val bound = sessions
+                            if (Process.myUid() != 0 || closing || child?.isAlive != true || bound == null) {
+                                reply(false, "session_access_unavailable")
+                            } else try {
+                                val removed = bound.delete(request)
+                                reply(true) {
+                                    put("project", removed.project); put("sessionId", removed.sessionId)
+                                    put("bytes", removed.bytes); put("files", removed.files)
+                                }
+                            } catch (failure: Exception) { reply(false, SessionDeletion.errorCode(failure)) }
+                        }
+                    }
                     "launch" -> {
                         if (Process.myUid() != 0 || capability != true || synchronized(guard) { worker != null }) { reply(false, "root_not_ready"); continue }
                         val plan = RootLaunchPlan.parse(request)
@@ -92,6 +108,7 @@ object RootLaunchMain {
                                 val prepared = Frames.read(owned.inputStream)?.let(RootRuntimeProtocol::json) ?: error("root_namespace_unavailable")
                                 check(prepared.optBoolean("ok") && prepared.optInt("uid", -1) == 0 && prepared.optInt("pid", -1) > 1)
                                 namespacePin = RootOwnershipRepair.recordNamespace(plan, prepared)
+                                synchronized(guard) { sessions = RootSessionOperations.from(plan) }
                                 send(JSONObject().put("id", id).put("ok", true).put("uid", 0))
                                 started = true
                                 for ((name, stream) in listOf("stdout" to owned.inputStream, "stderr" to owned.errorStream)) {
@@ -109,6 +126,8 @@ object RootLaunchMain {
                                 code = owned.waitFor()
                             } catch (_: Exception) { failure = "root_launch_failed" }
                             finally {
+                                // Wait for any scoped deletion before ownership repair; no cleanup/deletion race.
+                                synchronized(guard) { sessions = null }
                                 namespace?.let { owned ->
                                     runCatching { owned.outputStream.close() }
                                     if (!runCatching { owned.waitFor(5, TimeUnit.SECONDS) }.getOrDefault(false)) {
