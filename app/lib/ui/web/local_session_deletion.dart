@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 /// Pathless App-only bridge. Native code resolves the active profile and project
 /// on its worker, using the running Root service when it owns the session files.
 class LocalSessionDeletion {
-  const LocalSessionDeletion({MethodChannel channel = const MethodChannel('dsh/runtime')}) : _channel = channel;
+  const LocalSessionDeletion({MethodChannel? channel}) : _channel = channel ?? const MethodChannel('dsh/runtime');
   final MethodChannel _channel;
 
   Future<Map<String, Object?>> delete(String sessionId) async {
