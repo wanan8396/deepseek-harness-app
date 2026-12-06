@@ -13,7 +13,7 @@ const selected = 'session-01234567-1234-4321-abcd-0123456789ab';
 const target = 'session-89abcdef-1234-4321-abcd-0123456789ab';
 const title = '明确显示的目标标题 <b>不是 HTML</b>';
 
-function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会话', throws = false, adapterMode = null, currentId = selected } = {}) {
+function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会话', shortcut = false, throws = false, adapterMode = null, currentId = selected } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (err) => errors.push(err));
@@ -24,7 +24,7 @@ function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会
         <span class="row_title"></span><button data-context-menu-trigger>More</button>
       </div>
     </aside>
-    <div id="menu" role="menu"><button role="menuitem"><svg></svg><span>${menuLabel}</span></button></div>
+    <div id="menu" role="menu"><button role="menuitem" ${shortcut ? 'aria-keyshortcuts="Control+Shift+A"' : ''}><svg></svg><span class="official_itemLabel">${menuLabel}</span>${shortcut ? '<span aria-hidden="true" class="official_shortcut">CtrlShiftA</span>' : ''}</button></div>
     <div id="sort" role="menu"><button role="menuitem">隐藏已归档</button></div>
   </body></html>`, { url: 'http://127.0.0.1:8080', runScripts: 'outside-only', virtualConsole });
   t.after(() => dom.window.close());
@@ -146,6 +146,17 @@ for (const resolve of ['fiber', 'fiber-only', 'long-press']) {
     assert.deepEqual(h.sent, [{ project: '', sessionId: target }]);
   });
 }
+
+test('Archive shortcut text is not part of its label or inherited by Delete', (t) => {
+  const h = fixture(t, { shortcut: true });
+  const entry = h.d.querySelector('[data-dsh-app-delete]');
+  assert.ok(entry);
+  assert.equal(entry.textContent, '删除对话');
+  assert.equal(entry.hasAttribute('aria-keyshortcuts'), false);
+  assert.equal(entry.querySelector('[class*="_shortcut"]'), null);
+  h.open(); h.submit.click();
+  assert.deepEqual(h.sent, [{ project: '', sessionId: target }]);
+});
 
 test('a Root-owned or newly moved session does not depend on an app-side inventory', (t) => {
   const h = fixture(t);

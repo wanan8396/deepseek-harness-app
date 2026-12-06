@@ -6,16 +6,16 @@
 
 - **应用名：** DeepSeek harness
 - **包名：** `app.dsh`
-- **仓库：** [wanan8396/deepseek-harness-source](https://github.com/wanan8396/deepseek-harness-source)（私有）
+- **仓库：** [wanan8396/deepseek-harness-app](https://github.com/wanan8396/deepseek-harness-app)（当前维护仓库）
 - **版本规则：** 显示版本跟随内置 DSH；Android 构建号独立递增。
 
 ## 当前源码状态
 
-当前源码采用官方 `@deepseek-ai/dsh@0.2.2-rc.5` 网页。同签名 ARM64 Release 已构建核验并覆盖安装；保留配置只读查看、手机依赖目录、原主题与原始启动 GIF。当前壳聚焦回归 423 项通过、20 项跳过，原生关键链 53 项通过；完整套件仍有已记录的图像基准、图标规范和 Windows 文件系统相关失败，不宣称全量通过或真机功能已全部验收。详情见[本轮清理记录](docs/maintenance/round23-compatibility-marker-removal.md)。用户报告的“新会话入口未进入新会话”尚未完成复验，不标记为已修复。实际功能与源码入口见 [PROJECT.md](PROJECT.md)。
+当前源码适配官方预览版 `@deepseek-ai/dsh@0.2.3-alpha.4`，配套 Node `24.22.3`；npm `latest` 仍是 `0.2.2-rc.5`，本仓库显式选择 alpha 渠道，不将预览版称为稳定版。保留 Root 会话删除修复、配置只读查看、手机依赖目录、原主题与启动 GIF。精确依赖锁、运行时来源、实际测试与未验证范围见[升级记录](docs/maintenance/official-alpha4-upgrade.md)；已有 rc.5 真机结果不作为新版安装验收。实际功能与源码入口见 [PROJECT.md](PROJECT.md)。
 
 ## 下载与安装
 
-新仓库目前上传源码，不自动发布 APK。后续正式附件放在 [Releases](https://github.com/wanan8396/deepseek-harness-source/releases)，以实际发布内容为准。私有仓库的源码和附件需要使用有访问权限的 GitHub 账号登录。
+新仓库目前上传源码，不自动发布 APK。后续正式附件放在 [Releases](https://github.com/wanan8396/deepseek-harness-app/releases)，以实际发布内容为准。Actions 的中间 shell 缺少运行时，不是可直接安装的发行包。
 
 正式包使用发布证书签名。升级时保持包名、签名一致；旧 debug 测试包若使用另一证书，会出现签名冲突。保留数据时不要直接卸载旧包。
 

@@ -29,7 +29,8 @@ object SessionDeletion {
         File(rootfs, home.guestPath.removePrefix("/") + "/sessions")
 
     internal fun validProject(project: String): Boolean =
-        project.isNotEmpty() && project.length <= 200 && !project.startsWith(".") &&
+        // JSONL projectKey is ASCII and bounded to a 255-byte path component.
+        project.isNotEmpty() && project.length <= 255 && !project.startsWith(".") &&
             '/' !in project && '\\' !in project && '\u0000' !in project
 
     fun validateRequest(project: String, sessionId: String) {

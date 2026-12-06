@@ -17,7 +17,7 @@
   var FAILED = '请刷新会话列表后重试。';
   var ROW = '[data-row-key^="session:"], [data-session-id]';
 
-  // In rc.5 the context menu is a portal. Use the document's marked opener
+  // The official context menu is a portal (rc.5 and alpha.4). Use the document's marked opener
   // (also available on long press via _menuOpen) or the menu's own props. The
   // currently selected conversation can be different, so it is never a fallback.
   function owningRow(menu) {
@@ -134,7 +134,7 @@
     }
   });
 
-  // rc.5's renderer publishes its existing scoped Cordis context through
+  // The renderer publishes its existing scoped Cordis context through
   // ScopeBindingContext.Provider. Reuse its Session removal notification:
   // this updates the real observable list, not a hidden or detached DOM row.
   // Keep a resolved service pair for a later deletion after clearMain removes
@@ -352,11 +352,17 @@
     return (node.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
+  // alpha.4 MenuRow appends aria-hidden ShortcutKeys to the button. Match
+  // the visible action label, not textContent containing e.g. CtrlShiftA.
+  function itemText(item) {
+    return textOf(item.querySelector('[class*="_itemLabel"]') || item);
+  }
+
   function archiveItem(menu) {
     var items = menu.querySelectorAll('[role="menuitem"]');
     for (var i = 0; i < items.length; i++) {
       if (items[i].hasAttribute('data-dsh-app-delete')) continue;
-      if (ARCHIVE.test(textOf(items[i]))) return items[i];
+      if (ARCHIVE.test(itemText(items[i]))) return items[i];
     }
     return null;
   }
@@ -369,7 +375,7 @@
     if (archiveItem(menu)) return true;
     var items = menu.querySelectorAll('[role="menuitem"]');
     for (var i = 0; i < items.length; i++) {
-      if (SESSION_MENU.test(textOf(items[i]))) return true;
+      if (SESSION_MENU.test(itemText(items[i]))) return true;
     }
     return false;
   }
@@ -438,6 +444,9 @@
       var entry = anchor.cloneNode(true);
       entry.setAttribute('data-dsh-app-delete', '');
       entry.setAttribute('data-dsh-app-menu-action', 'delete');
+      // Delete does not own the official Archive command's key binding.
+      entry.removeAttribute('aria-keyshortcuts');
+      entry.querySelectorAll('[class*="_shortcut"]').forEach(function (shortcut) { shortcut.remove(); });
       // Keep the menu's own styling: only the label changes.
       var labelled = entry.querySelectorAll('*');
       var replaced = false;

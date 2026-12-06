@@ -24,6 +24,7 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.47.7
   GRADLE_VERSION: 9.3.1
+  NODE_VERSION: 24.22.3
   TZ: Asia/Shanghai
 
 jobs:
@@ -60,14 +61,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - name: Current generated files are in sync
         run: |
           python3 app/tool/l10n_merge.py --check
           python3 app/tool/guide_sync.py --check
-      - name: Web swipe, settings and delete dialog regressions
+      - name: Stage the pinned official preview for bridge contract tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/official-dsh-alpha4"
+          cp runtime/locks/dsh-0.2.3-alpha.4/package*.json "$RUNNER_TEMP/official-dsh-alpha4/"
+          # Read-only published JS contracts: native execution is verified separately.
+          npm ci --prefix "$RUNNER_TEMP/official-dsh-alpha4" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+      - name: Web swipe, settings, delete and alpha.4 contracts
         run: |
           npm install --prefix "$RUNNER_TEMP/web-input-tests" --no-save --package-lock=false --ignore-scripts jsdom@27.4.0
-          NODE_PATH="$RUNNER_TEMP/web-input-tests/node_modules" node --test tooling/test_web_swipe.mjs tooling/test_web_settings_document.mjs tooling/test_web_session_delete.mjs
+          NODE_PATH="$RUNNER_TEMP/web-input-tests/node_modules" DSH_OFFICIAL_PREFIX="$RUNNER_TEMP/official-dsh-alpha4" node --test tooling/test_web_swipe.mjs tooling/test_web_settings_document.mjs tooling/test_web_session_delete.mjs tooling/test_web_alpha4_contract.mjs
       - name: Python desktop regressions
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -201,7 +211,7 @@ jobs:
           # Local assembly must add and verify the unchanged runtime payload,
           # zipalign, sign with the installed app's key and verify the result.
           code=$(python3 tooling/build_number.py)
-          version=$(python3 -c 'import json; print(json.load(open("runtime/locks/dsh-0.2.2-rc.5/package.json"))["dependencies"]["@deepseek-ai/dsh"])')
+          version=$(python3 -c 'import json; print(json.load(open("runtime/locks/dsh-0.2.3-alpha.4/package.json"))["dependencies"]["@deepseek-ai/dsh"])')
           (cd app && flutter build apk --release --flavor arm64 --target-platform android-arm64 --build-name "$version" --build-number "$code" --dart-define="DSH_APP_VERSION=$version+$code")
           mkdir -p dist
           cp app/build/app/outputs/flutter-apk/app-arm64-release.apk dist/deepseek-harness-arm64-shell-NOT-INSTALLABLE.apk

@@ -31,7 +31,7 @@ class RuntimeUpgradePackaging(unittest.TestCase):
         }
 
     def describe(self, seed):
-        identity = {'name': '@deepseek-ai/dsh', 'version': '0.2.2-rc.5',
+        identity = {'name': '@deepseek-ai/dsh', 'version': '0.2.3-alpha.4',
                     'registry': 'https://registry.npmjs.org/', 'lockSha256': 'b' * 64}
         with patch.object(builder, 'official_identity', return_value=identity):
             return builder.describe_official_manifest(seed, Path('unused-prefix'))
@@ -56,7 +56,11 @@ class RuntimeUpgradePackaging(unittest.TestCase):
         seed['pnpmVersion'] = 'new-engine-pnpm'
         changed = self.describe(seed)
         self.assertEqual(runtime['upgrade'], changed['upgrade'])
-        self.assertNotEqual(runtime['runtimeVersion'], changed['runtimeVersion'])
+        self.assertEqual('24.22.3', changed['nodeVersion'])
+        self.assertEqual(runtime['runtimeVersion'], changed['runtimeVersion'])
+        with patch.object(builder, 'official_identity', return_value=runtime['officialPackage']):
+            newer = builder.describe_official_manifest(seed, Path('unused-prefix'), '26.13.1')
+        self.assertNotEqual(runtime['runtimeVersion'], newer['runtimeVersion'])
         runtime['upgrade']['paths'].append('mutation-only-in-return-value')
         self.assertEqual(ENGINE_PATHS, seed['upgrade']['paths'])
 

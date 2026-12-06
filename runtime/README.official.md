@@ -1,113 +1,154 @@
 # Official DSH runtime payload
 
-This builder is the migration path from the old patched runtime. It does not edit
-files inside the official npm packages and does not package the old bridge,
-engine patches, Direct preload, or boot cache.
+The r19 builder packages **unmodified `@deepseek-ai/dsh@0.2.3-alpha.4`** with
+**official Node 24.22.3 / Linux ARM64 / glibc**. The package's Node requirement is
+`^24.22.3 || >=26.13.1`; the CLI entry remains `lib/bin.js`. A version-string
+change alone is not an upgrade. Old dependency locks remain historical inputs.
 
 ## Inputs and reproducibility
 
-- `runtime/locks/dsh-0.2.2-rc.5/` pins the official CLI and the complete dependency graph.
-- Install a new prefix for **Linux / arm64 / glibc**. Preserve optional dependencies:
+1. Download `node-v24.22.3-linux-arm64.tar.xz` and `SHASUMS256.txt` from
+   <https://nodejs.org/dist/v24.22.3/>. Check the exact archive's SHA256 before
+   extraction. Keep the downloaded originals. Never replace the host/global Node.
+2. Copy `runtime/locks/dsh-0.2.3-alpha.4/{package.json,package-lock.json}` into an
+   empty staging `PREFIX`. Install using the new Node, including optional packages
+   and native install hooks. Put the new Node **first** in this process's PATH so
+   hooks invoking `node` use the same version. Use a new, empty HOME/DSH_HOME:
 
-  ```powershell
-  npm ci --prefix PREFIX --os=linux --cpu=arm64 --libc=glibc --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
-  ```
+   ```sh
+   export PATH="NODE_PREFIX/bin:$PATH"
+   export HOME="BUILD/runtime-install-home"
+   export DSH_HOME="$HOME/.dsh"
+   NODE_PREFIX/bin/node NODE_PREFIX/lib/node_modules/npm/bin/npm-cli.js ci \
+     --prefix PREFIX --os=linux --cpu=arm64 --libc=glibc \
+     --no-audit --no-fund --foreground-scripts \
+     --registry=https://registry.npmjs.org/
+   ```
 
-- `--ignore-scripts` is only for cross-platform staging. On Linux ARM64, execute
-  the install hooks in an isolated staging directory, not the user's DSH home.
-  `node-pty`, `koffi` and the subprocess package carry precompiled Node-API
-  binaries; do not force compilation. Validate loading and PTY execution on the
-  phone before releasing the resulting archive.
-- Supply the previous, checksum-verified rootfs **build artifact** and its
-  manifest as a system seed. Never archive the installed phone filesystem:
-  that could contain private conversations, credentials and user files.
-- The builder copies the unchanged Ubuntu/Python/Node/pnpm system, removes the
-  old engine trees, and installs the pinned official dependency tree. Package
-  source-map/type metadata and foreign-platform binaries may be omitted; the
-  retained executable JavaScript files are not patched.
+   `--ignore-scripts` is appropriate only for cross-platform staging. Real ARM64
+   validation must run hooks and load the native modules. Do not force compilation
+   when the official packages supply matching Node-API prebuilds.
+3. Supply an immutable build archive or a previously verified APK, never the
+   installed phone rootfs. Extract `assets/runtime/*` plus the matching APK
+   `lib/arm64-v8a/*` into `SEED/jniLibs/arm64-v8a/*`. Pin the source APK/archive
+   hash and the exact manifest hash in an independently reviewed identity JSON:
 
-```powershell
-python runtime/build-official-runtime.py `
-  --seed-manifest SEED/assets/runtime/manifest.json `
-  --official-prefix PREFIX `
-  --output OUTPUT/arm64-v8a `
-  --work WORK
-python -m unittest discover -s runtime/tests -p test_official_runtime.py
-python -m unittest discover -s runtime/tests -p test_runtime_artifacts.py
+   ```json
+   {
+     "schema": 1,
+     "kind": "immutable-apk",
+     "source": "/absolute/path/to/verified.apk",
+     "sha256": "SOURCE_APK_SHA256",
+     "manifestSha256": "EXTRACTED_MANIFEST_SHA256",
+     "baseId": "VERIFIED_SYSTEM_BASE_ID",
+     "rootfsSha256": "MANIFEST_ROOTFS_SHA256"
+   }
+   ```
+
+   `immutable-archive` is also supported, with `source` naming the exact seed
+   archive. It requires the same separately pinned manifest/base identity. An
+   official seed must have exactly the current 14 paths. A legacy immutable seed
+   may retain obsolete slots, but those are not forwarded into the output.
+   The identity JSON is a trust input, not proof of provenance by itself: verify
+   source hashes from an independent release/build record before constructing it.
+
+```sh
+python3 runtime/build-official-runtime.py \
+  --seed-manifest SEED/assets/runtime/manifest.json \
+  --seed-identity SEED/seed-identity.json \
+  --official-prefix PREFIX \
+  --node-prefix NODE_PREFIX \
+  --node-archive DOWNLOADS/node-v24.22.3-linux-arm64.tar.xz \
+  --node-shasums DOWNLOADS/SHASUMS256.txt \
+  --output BUILD/runtime-alpha4 \
+  --work BUILD/runtime-work
+python3 -m unittest discover -s runtime/tests -v
 ```
 
-The official builder loads only `lib/runtime_artifacts.py` for npm-file pruning
-and ELF inspection. The legacy builder, patch CLI, bridge, Direct preload, boot
-cache, media plugin, SDK and examples have been retired from source. The artifact
-tests use independently encoded ELF/path fixtures and build a tiny verified seed
-twice, then inspect archive contents, modes, metadata and reproducibility. Upgrade
-contract tests retain the exact native installer path list and seed identity. None
-of these desktop tests replaces ARM64 device validation.
+Use separate, empty output/work directories. Downloads, staging and outputs are
+external build materials, not Git assets. On this phone they belong under
+`/root/.local/share/deepseek-harness/dependencies/{downloads,sources,build}`.
 
-The output is separate from the seed and uses deterministic GNU tar + xz with
-fixed timestamps. `official-runtime-report.json` records the official CLI file
-hashes, exact dependency lock, archive hash and pruning totals. Keep this report
-with the build evidence.
+## Verified build contract
 
-## Installer contract
+The builder checks the pinned manifest, source APK/archive, rootfs size/hash,
+baseId, upgrade path contract and every JNI hash. For APK inputs it also binds
+manifest/rootfs/JNI to the APK members. JNI has no fallback to an installed tree
+or a different checkout. Both original legacy and already-official immutable
+seeds are supported. An official seed containing a retired engine tree outside
+the current contract is rejected.
 
-The verified system `upgrade.baseId` and Ubuntu/Python bytes remain unchanged.
-The current installer owns exactly 14 engine paths; its incoming manifest alone
-grants mutation scope. Retired seed-only slots are not forwarded or recreated in
-the output archive. The installer checks the installed system identity rather
-than replaying its former mutation list, and no longer adopts systems without a
-current upgrade descriptor. Unknown or incomplete transactions stop without
-falling back to replacing the user's whole Linux filesystem.
+The **entire** `opt/node` tree is replaced from the new official archive, including
+npm, headers and links. The builder checks all file contents, links and the exact
+file set against the SHA256-verified Node archive, then executes that independent
+Node to confirm its real version. No stale Node files are carried from the seed.
+Ubuntu/Python, installed system bytes, the system `upgrade.baseId` and JNI remain
+unchanged. The exact 14 installer paths remain:
 
-The r18 payload upgrades the official npm engine from `0.2.2-rc.3` to
-`0.2.2-rc.5`, so its `@deepseek-ai/dsh-*` files change; the system executables,
-JNI inputs and the 14-engine-path upgrade contract are unchanged. These changes
-do not patch the official npm engine.
+```text
+opt/dsh
+opt/node
+etc/dsh-app
+etc/profile.d/dsh-app.sh
+usr/local/lib/node_modules/pnpm
+usr/local/bin/dsh
+usr/local/bin/node
+usr/local/bin/npm
+usr/local/bin/npx
+usr/local/bin/corepack
+usr/local/bin/pnpm
+usr/local/bin/pnpx
+usr/local/bin/pn
+usr/local/bin/pnx
+```
 
-The r17 wrapper archive differs from the preceding r16 payload only by removal
-of its obsolete empty engine directory and an updated `etc/dsh-app/runtime.json`.
-All 514 retained official package files, system executables, and JNI inputs are
-byte-preserved. These wrapper changes do not patch the official npm engine.
+The official npm tree replaces `opt/dsh`; no engine JavaScript is patched.
+Foreign-platform binaries, source maps, declaration metadata and emitted-dir
+TypeScript sources may be omitted. Runtime JavaScript and other retained package
+files remain byte-preserved. The builder loads only pure ELF/pruning helpers;
+it does not load retired patch/bridge code or copy any installed user profile.
+Official launches already without `--patch` are accepted; the single known legacy
+patch invocation is normalized. Leftover patch/import launch flags stop the build.
 
-The manifest declares:
+Output layout:
+
+```text
+runtime-alpha4/assets/runtime/manifest.json
+runtime-alpha4/assets/runtime/rootfs-arm64-v8a.tar.xz
+runtime-alpha4/jniLibs/arm64-v8a/*
+runtime-alpha4/official-runtime-report.json
+```
+
+GNU tar + xz use fixed timestamps, parent-before-child paths and relative links.
+The manifest/report record source archive and manifest hashes, seed identity,
+Node archive/SHASUMS hashes and origin URL, official lock SHA256, CLI file hashes,
+archive size/hash, pruning totals and the official-unmodified capabilities:
 
 ```json
 {
   "engineDistribution": "official-unmodified",
-  "capabilities": {
-    "legacyBridge": false,
-    "enginePatches": false
-  }
+  "capabilities": {"legacyBridge": false, "enginePatches": false}
 }
 ```
 
-The Android startup checks all three values explicitly and reports
-`official_runtime_required` for an older distribution. The removed bridge
-loader, generator and 36 generated assets have been deleted. The legacy
-search/auth/speech adapter classes, their launch flags, and the old auth bridge
-scripts have also been deleted. The official branch bypasses last-known-good
-configuration replay.
-A version number alone is not a capability declaration. Normal launch uses `dsh web --host 127.0.0.1 --port PORT
---no-open`, with no app patch flag. Rescue mode uses the official CLI's fresh
-profile initializer in an isolated home.
+## Verification and remaining acceptance
 
-## Migration status
+Unit/integration tests encode independent ELF/path fixtures, exercise original and
+already-official seeds, reject hash/path/Node tampering, and build a tiny archive
+twice to verify deterministic output, complete Node replacement and system/JNI
+preservation. These are build contracts, not complete phone acceptance.
 
-The payload has been built, archive-checked and installed through the existing
-rc.1-to-rc.2 transaction on an ARM64 phone. Root/private-chroot and real-App-UID
-PRoot launches were observed separately. PTY, koffi, sharp image creation,
-ripgrep, Node SQLite, DNS and npm probes passed on the installed payload. The
-initial PTY probe's non-recursive `/dev` bind was corrected; this was a probe
-setup issue, not an engine patch. A separate official fresh recovery profile
-also returned HTTP 401/303/200 with its boot object present. The original 20
-upgrade-transaction tests passed on Android ART with synthetic temporary trees;
-Windows directory-fsync/Unix-attribute failures were kept separate.
+For every real output, compare old/new archive file hashes, modes and link targets
+outside the 14 paths; verify every shipped CLI file and lock hash. Test Node SQLite,
+PTY, koffi, sharp, native flock, official subprocess execution, ripgrep, npm and
+retained pnpm with the new Node in an empty HOME. Run `dsh web --host 127.0.0.1
+--port 0 --no-open` in a separate empty HOME, check unauthenticated 401, token
+exchange and authenticated HTML/boot/assets, then stop only that smoke process.
+Never replace the current 3080 service for a build smoke test.
 
-These checks do not establish every UI/remote feature. Continue the rc.2 DOM,
-phone geometry, App recovery-mode transitions and external computer/QR checks
-before treating this build as the completed product migration.
-
-The retired source is deleted rather than moved into another full-edition tree.
-Existing runtime archives, immutable seeds and historical dependency locks remain
-separate build/provenance inputs; source retirement does not rewrite those assets
-or establish that a new APK has been built or verified on a phone.
+Normal launch flags remain `dsh web --host 127.0.0.1 --port PORT --no-open`.
+The CLI's new internal profile/session architecture is owned by upstream; App
+integration must test the actual release modules and fresh/recovery behavior.
+Archive/native/empty-HOME smoke results do not establish upgrade behavior against
+large existing histories, real Root/PRoot launch, remote QR/computer flows, or all
+phone UI interactions. Record those as separate device acceptance work.
