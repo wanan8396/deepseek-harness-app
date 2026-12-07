@@ -340,14 +340,12 @@
   var contextPresses = new WeakMap();
   var pendingContextPress = null;
   var contextPressGeneration = 0;
-  // Page regions whose body portals the app places itself on a phone. The
-  // environment panel is a floating session panel: its workspace row owns a
-  // named anchor too, but it sits outside the sidebar, the session header and
-  // the composer. Left to the browser there, the portal's own anchor cannot
-  // cross the panel's fixed layer here and the menu lands in the page corner.
-  var MENU_ANCHOR_SCOPE =
-    '[data-slot="sidebar"], [data-slot="conversation.session.header"], ' +
-    '[data-slot="conversation.session.panel.environment.row"], [data-composer-stat]';
+  // Official content that owns a named-anchor portal. Every official region
+  // publishes a data-slot, so the app places any portal anchored inside one:
+  // a fixed list of regions kept missing new panels (the environment row, the
+  // hero workspace chip, file deliverables…) and their menus landed in the
+  // page corner. Portals whose anchor is not in official content stay upstream.
+  var MENU_ANCHOR_SCOPE = '[data-slot]';
   document.addEventListener('contextmenu', function (event) {
     var generation = ++contextPressGeneration;
     var row = event.target && event.target.closest && event.target.closest(
