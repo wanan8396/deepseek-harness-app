@@ -340,6 +340,14 @@
   var contextPresses = new WeakMap();
   var pendingContextPress = null;
   var contextPressGeneration = 0;
+  // Page regions whose body portals the app places itself on a phone. The
+  // environment panel is a floating session panel: its workspace row owns a
+  // named anchor too, but it sits outside the sidebar, the session header and
+  // the composer. Left to the browser there, the portal's own anchor cannot
+  // cross the panel's fixed layer here and the menu lands in the page corner.
+  var MENU_ANCHOR_SCOPE =
+    '[data-slot="sidebar"], [data-slot="conversation.session.header"], ' +
+    '[data-slot="conversation.session.panel.environment.row"], [data-composer-stat]';
   document.addEventListener('contextmenu', function (event) {
     var generation = ++contextPressGeneration;
     var row = event.target && event.target.closest && event.target.closest(
@@ -361,6 +369,19 @@
   }, true);
   function portalSet(menu, prop, value) {
     if (menu.style.getPropertyValue(prop) !== value) menu.style.setProperty(prop, value);
+  }
+  // CSS anchor positioning is an inline declaration on the portal and its
+  // anchor. Read the authored declaration as well: a browser that does not
+  // expose the property through CSSStyleDeclaration must still be placed here.
+  function declaredStyle(el, prop) {
+    var value = el.style.getPropertyValue(prop) || el.style[prop.replace(/-([a-z])/g, function (_, c) {
+      return c.toUpperCase();
+    })] || '';
+    if (!value) {
+      var match = new RegExp('(?:^|;)\\s*' + prop + '\\s*:\\s*([^;]+)').exec(el.getAttribute('style') || '');
+      if (match) value = match[1];
+    }
+    return String(value).trim();
   }
   function portalPlace(menu, a, bounds, side, align, gap, submenu) {
     var above = Math.max(0, Math.min(a.top - gap, bounds.bottom) - bounds.top);
@@ -408,10 +429,9 @@
       var menu = menus[i], anchor = null, trigger = null;
       var tooltip = menu.getAttribute('role') === 'tooltip';
       var submenu = menu.getAttribute('data-submenu-layout');
-      var name = (menu.style.getPropertyValue('position-anchor') || menu.style.positionAnchor ||
-        menu.style.getPropertyValue('--dsh-submenu-parent') || '').trim();
+      var name = declaredStyle(menu, 'position-anchor') || declaredStyle(menu, '--dsh-submenu-parent');
       for (var j = 0; active && name && j < anchors.length; j++) {
-        var names = (anchors[j].style.getPropertyValue('anchor-name') || anchors[j].style.anchorName || '').split(',');
+        var names = declaredStyle(anchors[j], 'anchor-name').split(',');
         if (names.some(function (entry) { return entry.trim() === name; })) { anchor = anchors[j]; break; }
       }
       if (active && tooltip && menu.id) {
@@ -426,7 +446,11 @@
         // exact expanded trigger matching that point; retain it while scrolling.
         trigger = contextTriggers.get(menu);
         if (!trigger || !trigger.isConnected) {
-          var candidates = document.querySelectorAll('[data-slot="sidebar"] [data-context-menu-trigger][aria-expanded="true"], [data-slot="conversation.session.header"] [data-context-menu-trigger][aria-expanded="true"]');
+          var candidates = document.querySelectorAll(
+            MENU_ANCHOR_SCOPE.split(', ').map(function (scope) {
+              return scope + ' [data-context-menu-trigger][aria-expanded="true"]';
+            }).join(', ')
+          );
           var x = parseFloat(anchor.style.left), y = parseFloat(anchor.style.top);
           var matched = [];
           for (var c = 0; c < candidates.length; c++) {
@@ -451,7 +475,7 @@
         }
         anchor = trigger;
       }
-      var scope = anchor && anchor.closest('[data-slot="sidebar"], [data-slot="conversation.session.header"], [data-composer-stat], [data-dsh-app-anchor-popup]');
+      var scope = anchor && anchor.closest(MENU_ANCHOR_SCOPE + ', [data-dsh-app-anchor-popup]');
       if (!trigger && anchor && !tooltip && !submenu) trigger = anchor.matches('[aria-haspopup]') ? anchor : anchor.querySelector('[aria-haspopup]');
       // ContextMeter is a sibling of the stats slot, not data-composer-stat.
       // Its independent named anchor and dialog trigger must both match.

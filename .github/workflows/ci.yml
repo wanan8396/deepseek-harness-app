@@ -77,7 +77,7 @@ jobs:
       - name: Web swipe, settings, delete and alpha.4 contracts
         run: |
           npm install --prefix "$RUNNER_TEMP/web-input-tests" --no-save --package-lock=false --ignore-scripts jsdom@27.4.0
-          NODE_PATH="$RUNNER_TEMP/web-input-tests/node_modules" DSH_OFFICIAL_PREFIX="$RUNNER_TEMP/official-dsh-alpha4" node --test tooling/test_web_swipe.mjs tooling/test_web_settings_document.mjs tooling/test_web_session_delete.mjs tooling/test_web_alpha4_contract.mjs
+          NODE_PATH="$RUNNER_TEMP/web-input-tests/node_modules" DSH_OFFICIAL_PREFIX="$RUNNER_TEMP/official-dsh-alpha4" node --test tooling/test_web_swipe.mjs tooling/test_web_settings_document.mjs tooling/test_web_session_delete.mjs tooling/test_web_alpha4_contract.mjs tooling/test_web_environment_menu_layout.mjs
       - name: Python desktop regressions
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
