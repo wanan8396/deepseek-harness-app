@@ -57,20 +57,24 @@ function fixture(t, { slot = 'conversation.session.panel.environment.row' } = {}
       const applied = parseFloat(this.style.getPropertyValue(name));
       return fallback + (Number.isFinite(applied) ? applied : 0);
     };
-    if (this.id === 'menu') {
+    if (this.style.getPropertyValue('--dsh-app-account-menu-left') ||
+        this.style.getPropertyValue('--dsh-app-account-menu-top')) {
       return rect({ left: offset('--dsh-app-account-menu-left', parts[0]),
         top: offset('--dsh-app-account-menu-top', parts[1]), width: parts[2], height: parts[3] });
     }
     return rect({ left: parts[0], top: parts[1], width: parts[2], height: parts[3] });
   };
   w.eval(phone);
-  for (let round = 0; round < 4 && frames.length; round += 1) {
-    const batch = frames;
-    frames = [];
-    batch.forEach((fn) => fn(0));
-  }
+  const drain = () => {
+    for (let round = 0; round < 6 && frames.length; round += 1) {
+      const batch = frames;
+      frames = [];
+      batch.forEach((fn) => fn(0));
+    }
+  };
+  drain();
   t.after(() => { frames = []; });
-  return { w, d, menu: d.getElementById('menu'), anchor: d.getElementById('anchor'), trigger: d.getElementById('trigger') };
+  return { w, d, drain, menu: d.getElementById('menu'), anchor: d.getElementById('anchor'), trigger: d.getElementById('trigger') };
 }
 
 function placement(menu) {
@@ -99,4 +103,40 @@ test('a menu whose anchor is not in official content is still left to the webpag
   const h = fixture(t, { slot: null });
   assert.equal(placement(h.menu).marked, false);
   assert.equal(placement(h.menu).top, 1600);
+});
+
+test('a long-press context menu is placed at the press point, not the corner', (t) => {
+  const h = fixture(t);
+  const { d, w } = h;
+  // A file path in the preview panel: official content, but no menu trigger.
+  const path = d.createElement('span');
+  path.id = 'path';
+  path.setAttribute('data-rect', '40,190,420,44');
+  path.textContent = 'RiderLab_含序列11_debug.apk';
+  d.querySelector('[data-slot="conversation.session.panel.environment.row"]').appendChild(path);
+  // Mirror the official long press: same event, default prevented, a fresh
+  // portal whose named anchor sits on the press point.
+  d.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    const point = d.createElement('span');
+    point.id = 'point';
+    point.style.cssText = 'position:absolute;left:120px;top:212px;anchor-name:--dsh-menu-trigger-press';
+    const menu = d.createElement('div');
+    menu.id = 'press-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('data-context-menu', '');
+    menu.setAttribute('style', 'position-anchor:--dsh-menu-trigger-press');
+    menu.setAttribute('data-rect', '520,1600,160,84');
+    menu.innerHTML = '<button role="menuitem">复制文件路径</button>';
+    d.body.append(point, menu);
+  }, { once: true });
+  path.dispatchEvent(new w.MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true, clientX: 120, clientY: 212, button: 2,
+  }));
+  h.drain();
+  const menu = d.getElementById('press-menu');
+  const r = menu.getBoundingClientRect();
+  assert.equal(menu.hasAttribute('data-dsh-app-anchor-popup'), true, 'press menu must be claimed');
+  assert.ok(Math.abs(r.top - 212) <= 90, `menu must open at the press point: ${r.top}`);
+  assert.ok(Math.abs(r.left - 120) <= 90, `menu must open at the press column: ${r.left}`);
 });
