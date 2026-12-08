@@ -6,16 +6,16 @@ Run DeepSeek Harness on an Android phone or open the DSH webpage already running
 
 - **Application:** DeepSeek harness
 - **Package:** `app.dsh`
-- **Repository:** [wanan8396/deepseek-harness-source](https://github.com/wanan8396/deepseek-harness-source) (private)
+- **Repository:** [wanan8396/deepseek-harness-app](https://github.com/wanan8396/deepseek-harness-app) (maintained repository)
 - **Versioning:** the display version follows bundled DSH; Android build numbers increase independently.
 
 ## Current source status
 
-The current source uses the official `@deepseek-ai/dsh@0.2.2-rc.5` webpage. Same-certificate ARM64 Release has been built, verified and installed over the previous app, retaining the read-only configuration viewer, private dependency layout, original theme and startup GIF. Focused shell regressions passed 423 tests with 20 skips, and 53 key native tests passed. Full suites still have documented golden-image, icon-role and Windows-filesystem failures; neither full-suite success nor complete device acceptance is claimed. See the [latest cleanup record](docs/maintenance/round23-compatibility-marker-removal.md). The reported New conversation navigation failure has not been reverified and is not marked as fixed. See [PROJECT.md](PROJECT.md) for actual functionality and source entry points.
+The current source targets the official preview `@deepseek-ai/dsh@0.2.3-alpha.4` with Node `24.22.3`. npm `latest` still points to `0.2.2-rc.5`: this repository explicitly selects the alpha channel, not a stable release. Root-owned session deletion, the read-only configuration viewer, private dependency layout, original theme and startup GIF are retained. See the [upgrade record](docs/maintenance/official-alpha4-upgrade.md) for exact locks, runtime provenance, actual checks and unverified areas; previous rc.5 device results do not establish acceptance of this version. See [PROJECT.md](PROJECT.md) for actual functionality and source entry points.
 
 ## Download and install
 
-This new repository currently uploads source only; it does not publish an APK automatically. Future official attachments will appear under [Releases](https://github.com/wanan8396/deepseek-harness-source/releases), with the actual release contents defining availability. Private source and attachments require a GitHub account with repository access.
+This new repository currently uploads source only; it does not publish an APK automatically. Future official attachments will appear under [Releases](https://github.com/wanan8396/deepseek-harness-app/releases), with the actual release contents defining availability. An Actions shell artifact omits the runtime and is not an installable release.
 
 Release packages use a dedicated signing certificate. Updates must retain the package ID and certificate; older debug packages may have another certificate and cause an update conflict. Do not uninstall an older package when you need to preserve its data.
 

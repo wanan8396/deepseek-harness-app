@@ -13,8 +13,13 @@ SPEC.loader.exec_module(builder)
 
 
 class OfficialRuntimeBuilderTest(unittest.TestCase):
-    def test_current_release_is_pinned_to_official_rc5(self):
-        self.assertEqual("0.2.2-rc.5", builder.OFFICIAL_VERSION)
+    def test_current_release_and_node_are_pinned(self):
+        self.assertEqual("0.2.3-alpha.4", builder.OFFICIAL_VERSION)
+        self.assertEqual("24.22.3", builder.NODE_VERSION)
+
+    def test_official_seed_launch_is_accepted_without_patch_flag(self):
+        seed = {"launch": {"argv": ["exec /usr/local/bin/dsh web --host 127.0.0.1 --port {PORT} --no-open"]}}
+        self.assertEqual(seed["launch"], builder.launch(seed))
 
     def test_archive_names_reject_escape_absolute_and_backslash(self):
         for name in ("/etc/passwd", "../x", "a/../x", "a\\b", "", "."):

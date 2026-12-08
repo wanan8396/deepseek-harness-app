@@ -8,12 +8,13 @@ import { test } from 'node:test';
 const { JSDOM, VirtualConsole } = createRequire(import.meta.url)('jsdom');
 const asset = (name) => readFileSync(new URL(`../app/assets/web/${name}`, import.meta.url), 'utf8');
 const script = asset('dsh_web_session_delete.js');
+const style = asset('dsh_web_session_delete.css');
 const back = asset('dsh_web_back.js');
 const selected = 'session-01234567-1234-4321-abcd-0123456789ab';
 const target = 'session-89abcdef-1234-4321-abcd-0123456789ab';
 const title = '明确显示的目标标题 <b>不是 HTML</b>';
 
-function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会话', throws = false, adapterMode = null, currentId = selected } = {}) {
+function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会话', shortcut = false, throws = false, adapterMode = null, currentId = selected } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (err) => errors.push(err));
@@ -24,7 +25,7 @@ function fixture(t, { resolve = 'row', withBridge = true, menuLabel = '归档会
         <span class="row_title"></span><button data-context-menu-trigger>More</button>
       </div>
     </aside>
-    <div id="menu" role="menu"><button role="menuitem"><svg></svg><span>${menuLabel}</span></button></div>
+    <div id="menu" role="menu"><button role="menuitem" ${shortcut ? 'aria-keyshortcuts="Control+Shift+A"' : ''}><svg></svg><span class="official_itemLabel">${menuLabel}</span>${shortcut ? '<span aria-hidden="true" class="official_shortcut">CtrlShiftA</span>' : ''}</button></div>
     <div id="sort" role="menu"><button role="menuitem">隐藏已归档</button></div>
   </body></html>`, { url: 'http://127.0.0.1:8080', runScripts: 'outside-only', virtualConsole });
   t.after(() => dom.window.close());
@@ -147,6 +148,17 @@ for (const resolve of ['fiber', 'fiber-only', 'long-press']) {
   });
 }
 
+test('Archive shortcut text is not part of its label or inherited by Delete', (t) => {
+  const h = fixture(t, { shortcut: true });
+  const entry = h.d.querySelector('[data-dsh-app-delete]');
+  assert.ok(entry);
+  assert.equal(entry.textContent, '删除对话');
+  assert.equal(entry.hasAttribute('aria-keyshortcuts'), false);
+  assert.equal(entry.querySelector('[class*="_shortcut"]'), null);
+  h.open(); h.submit.click();
+  assert.deepEqual(h.sent, [{ project: '', sessionId: target }]);
+});
+
 test('a Root-owned or newly moved session does not depend on an app-side inventory', (t) => {
   const h = fixture(t);
   h.w.__dshAppSessionDelete(); h.flush();
@@ -171,7 +183,7 @@ test('an unowned menu displays an error rather than guessing at the selected row
   assert.deepEqual(h.sent, []);
 });
 
-for (const method of ['back bridge', 'Escape', 'cancel event']) {
+for (const method of ['back bridge', 'Escape', 'cancel event', 'header close', 'backdrop click']) {
   test(`${method} closes the dialog without sending deletion`, (t) => {
     const h = fixture(t);
     h.open();
@@ -181,6 +193,12 @@ for (const method of ['back bridge', 'Escape', 'cancel event']) {
       assert.equal(h.w.__dshAppBack(), 'layer');
     } else if (method === 'Escape') {
       h.dismiss.dispatchEvent(new h.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    } else if (method === 'header close') {
+      h.dialog.querySelector('.dsh-session-dialog-close').click();
+    } else if (method === 'backdrop click') {
+      h.dialog.querySelector('.dsh-session-dialog-surface').click();
+      assert.ok(h.dialog, 'inside surface click must not dismiss');
+      h.dialog.dispatchEvent(new h.w.MouseEvent('click', { bubbles: true }));
     } else {
       h.dialog.dispatchEvent(new h.w.Event('cancel', { cancelable: true }));
     }
@@ -188,6 +206,20 @@ for (const method of ['back bridge', 'Escape', 'cancel event']) {
     assert.deepEqual(h.sent, []);
   });
 }
+
+test('dialog chrome is compact and uses official DSH Modal & Button tokens', (t) => {
+  const h = fixture(t);
+  h.open();
+  assert.equal(h.dialog.querySelector('.dsh-session-dialog-icon'), null, 'oversized icon tile removed');
+  assert.ok(h.dialog.querySelector('.dsh-session-dialog-surface'));
+  assert.ok(h.dialog.querySelector('.dsh-session-dialog-header > .dsh-session-dialog-title'));
+  assert.ok(h.dialog.querySelector('.dsh-session-dialog-header > .dsh-session-dialog-close[aria-label="关闭"]'));
+  assert.match(style, /width:\s*min\(304px,/);
+  assert.match(style, /--dsw-elevation-prominent/);
+  assert.match(style, /--dsw-alias-bg-mask-1/);
+  assert.match(style, /--dsw-alias-state-error-primary/);
+  assert.match(style, /flex:\s*0\s+0\s+auto/);
+});
 
 test('confirm sends once, preserves another selected session, and shows errors inline', (t) => {
   const h = fixture(t);

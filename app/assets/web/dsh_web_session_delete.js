@@ -17,7 +17,7 @@
   var FAILED = '请刷新会话列表后重试。';
   var ROW = '[data-row-key^="session:"], [data-session-id]';
 
-  // In rc.5 the context menu is a portal. Use the document's marked opener
+  // The official context menu is a portal (rc.5 and alpha.4). Use the document's marked opener
   // (also available on long press via _menuOpen) or the menu's own props. The
   // currently selected conversation can be different, so it is never a fallback.
   function owningRow(menu) {
@@ -134,7 +134,7 @@
     }
   });
 
-  // rc.5's renderer publishes its existing scoped Cordis context through
+  // The renderer publishes its existing scoped Cordis context through
   // ScopeBindingContext.Provider. Reuse its Session removal notification:
   // this updates the real observable list, not a hidden or detached DOM row.
   // Keep a resolved service pair for a later deletion after clearMain removes
@@ -214,24 +214,27 @@
     dialog.setAttribute('aria-labelledby', 'dsh-session-dialog-title');
     dialog.setAttribute('aria-describedby', session ? 'dsh-session-dialog-target dsh-session-dialog-note' : 'dsh-session-dialog-note');
 
-    var icon = part(dialog, 'span', 'dsh-session-dialog-icon');
-    icon.setAttribute('aria-hidden', 'true');
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    trashGlyph(svg);
-    icon.appendChild(svg);
-    part(dialog, 'h2', 'dsh-session-dialog-title', heading || (session ? '删除这个对话？' : '暂时无法删除对话'))
+    var surface = part(dialog, 'div', 'dsh-session-dialog-surface');
+    var header = part(surface, 'div', 'dsh-session-dialog-header');
+    part(header, 'h2', 'dsh-session-dialog-title', heading || (session ? '删除这个对话？' : '暂时无法删除对话'))
       .id = 'dsh-session-dialog-title';
+    var closeIconBtn = part(header, 'button', 'dsh-session-dialog-close');
+    closeIconBtn.type = 'button';
+    closeIconBtn.setAttribute('aria-label', '关闭');
+    var closeSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    closeGlyph(closeSvg);
+    closeIconBtn.appendChild(closeSvg);
     if (session) {
       var shortId = session.id.replace(/^session-/, '').slice(0, 8) + '…';
-      part(dialog, 'p', 'dsh-session-dialog-target', session.title || '会话 ID · ' + shortId)
+      part(surface, 'p', 'dsh-session-dialog-target', session.title || '会话 ID · ' + shortId)
         .id = 'dsh-session-dialog-target';
     }
-    part(dialog, 'p', 'dsh-session-dialog-note', session
+    part(surface, 'p', 'dsh-session-dialog-note', session
       ? '此对话将从本机永久删除，无法恢复。如需保留记录，请选择「归档」。' : message)
       .id = 'dsh-session-dialog-note';
-    var status = part(dialog, 'p', 'dsh-session-dialog-result');
+    var status = part(surface, 'p', 'dsh-session-dialog-result');
     status.setAttribute('role', 'status');
-    var actions = part(dialog, 'div', 'dsh-session-dialog-actions');
+    var actions = part(surface, 'div', 'dsh-session-dialog-actions');
     var dismiss = part(actions, 'button', 'dsh-session-dialog-cancel', session ? '取消' : '关闭');
     dismiss.type = 'button';
     dismiss.autofocus = true;
@@ -246,6 +249,10 @@
       });
     }
     dismiss.addEventListener('click', close);
+    closeIconBtn.addEventListener('click', close);
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) close();
+    });
     dialog.addEventListener('cancel', function (event) {
       event.preventDefault();
       close();
@@ -352,11 +359,17 @@
     return (node.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
+  // alpha.4 MenuRow appends aria-hidden ShortcutKeys to the button. Match
+  // the visible action label, not textContent containing e.g. CtrlShiftA.
+  function itemText(item) {
+    return textOf(item.querySelector('[class*="_itemLabel"]') || item);
+  }
+
   function archiveItem(menu) {
     var items = menu.querySelectorAll('[role="menuitem"]');
     for (var i = 0; i < items.length; i++) {
       if (items[i].hasAttribute('data-dsh-app-delete')) continue;
-      if (ARCHIVE.test(textOf(items[i]))) return items[i];
+      if (ARCHIVE.test(itemText(items[i]))) return items[i];
     }
     return null;
   }
@@ -369,7 +382,7 @@
     if (archiveItem(menu)) return true;
     var items = menu.querySelectorAll('[role="menuitem"]');
     for (var i = 0; i < items.length; i++) {
-      if (SESSION_MENU.test(textOf(items[i]))) return true;
+      if (SESSION_MENU.test(itemText(items[i]))) return true;
     }
     return false;
   }
@@ -397,13 +410,26 @@
     svg.appendChild(el('path', { d: 'M10 11v6M14 11v6' }));
   }
 
+  function closeGlyph(svg) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var ns = 'http://www.w3.org/2000/svg';
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M6 6l12 12M18 6L6 18');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(path);
+  }
+
   // The destructive colour: the theme's error token when it defines one, so
   // light and dark both stay legible, with a fixed red as the fallback.
   function colourDanger(entry) {
     var red = null;
     try {
       var probe = document.createElement('span');
-      probe.style.color = 'var(--dsh-color-danger, var(--color-danger, var(--error, #d92d20)))';
+      probe.style.color = 'var(--dsw-alias-state-error-primary, var(--dsh-color-danger, var(--color-danger, var(--error, #d92d20))))';
       probe.style.display = 'none';
       document.body.appendChild(probe);
       var resolved = getComputedStyle(probe).color;
@@ -438,6 +464,9 @@
       var entry = anchor.cloneNode(true);
       entry.setAttribute('data-dsh-app-delete', '');
       entry.setAttribute('data-dsh-app-menu-action', 'delete');
+      // Delete does not own the official Archive command's key binding.
+      entry.removeAttribute('aria-keyshortcuts');
+      entry.querySelectorAll('[class*="_shortcut"]').forEach(function (shortcut) { shortcut.remove(); });
       // Keep the menu's own styling: only the label changes.
       var labelled = entry.querySelectorAll('*');
       var replaced = false;

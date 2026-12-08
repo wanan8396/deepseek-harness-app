@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-guide",
-  "dshVersion": "0.2.2-rc.5",
+  "dshVersion": "0.2.3-alpha.4",
   "files": {
     "SKILL.md": "SKILL.md",
     "README.md": "README.md",

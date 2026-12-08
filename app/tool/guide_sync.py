@@ -12,7 +12,7 @@ this bundle. No previous guide id or marker is recognized. This script only
 writes bundled assets, never installs a skill or changes user HOME.
 
 - zh/ and en/ hold the same pages. README.md says `> DeepSeek harness <version>`;
-  the source is the exact @deepseek-ai/dsh dependency in the official rc.3 lock's
+  the source is the exact @deepseek-ai/dsh dependency in the active official lock's
   package.json. If a built runtime manifest exists, its dshVersion must agree.
 - A UI path is a code span `A › B › C` on the line right after
   `<!-- nav: keyA,keyB,keyC -->`, which names each label's ARB key
@@ -38,7 +38,7 @@ SPAN = re.compile(r'`([^`\n]+)`')
 BOLD = re.compile(r'\*\*([^*\n]+)\*\*')
 LINK = re.compile(r'\]\(([^)\s]+)\)')
 VERSION_LINE = re.compile(r'^> DeepSeek harness (\S+)$', re.MULTILINE)
-OFFICIAL_PACKAGE = Path('runtime/locks/dsh-0.2.2-rc.5/package.json')
+OFFICIAL_PACKAGE = Path('runtime/locks/dsh-0.2.3-alpha.4/package.json')
 EXACT_VERSION = re.compile(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)'
                            r'(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?'
                            r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?')

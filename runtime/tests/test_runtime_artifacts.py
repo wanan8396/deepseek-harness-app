@@ -151,15 +151,15 @@ class OfficialArchiveIntegrationTest(unittest.TestCase):
             (runtime / "lib").mkdir(parents=True)
             shutil.copyfile(RUNTIME / "build-official-runtime.py", runtime / "build-official-runtime.py")
             shutil.copyfile(RUNTIME / "lib/runtime_artifacts.py", runtime / "lib/runtime_artifacts.py")
-            lock_dir = runtime / "locks/dsh-0.2.2-rc.5"
+            lock_dir = runtime / "locks/dsh-0.2.3-alpha.4"
             lock_dir.mkdir(parents=True)
-            lock = RUNTIME / "locks/dsh-0.2.2-rc.5/package-lock.json"
+            lock = RUNTIME / "locks/dsh-0.2.3-alpha.4/package-lock.json"
             shutil.copyfile(lock, lock_dir / "package-lock.json")
             prefix = root / "prefix"
             prefix.mkdir()
             shutil.copyfile(lock, prefix / "package-lock.json")
             files = {
-                "node_modules/@deepseek-ai/dsh/package.json": b'{"name":"@deepseek-ai/dsh","version":"0.2.2-rc.5"}',
+                "node_modules/@deepseek-ai/dsh/package.json": b'{"name":"@deepseek-ai/dsh","version":"0.2.3-alpha.4"}',
                 "node_modules/@deepseek-ai/dsh/lib/bin.js": b'console.log("unmodified official CLI fixture");\n',
                 "node_modules/@deepseek-ai/dsh/LICENSE": b"license fixture\n",
                 "node_modules/.bin/dsh.cmd": b"host npm wrapper",
@@ -180,11 +180,28 @@ class OfficialArchiveIntegrationTest(unittest.TestCase):
                 path = prefix / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
+            # A complete, independently encoded Node distribution replaces the
+            # seed's whole opt/node tree, not merely its version marker/binary.
+            node = root / "node-v24.22.3-linux-arm64"
+            (node / "bin").mkdir(parents=True)
+            (node / "lib/node_modules/npm/bin").mkdir(parents=True)
+            node_files = {"bin/node": b"#!/bin/sh\nprintf 'v24.22.3\\n'\n",
+                          "lib/node_modules/npm/bin/npm-cli.js": b"official npm fixture\n"}
+            for name, content in node_files.items():
+                (node / name).write_bytes(content)
+                (node / name).chmod(0o755 if name == "bin/node" else 0o644)
+            (node / "bin/npm").symlink_to("../lib/node_modules/npm/bin/npm-cli.js")
+            node_archive = root / "node-v24.22.3-linux-arm64.tar.xz"
+            with tarfile.open(node_archive, "w:xz") as tar:
+                tar.add(node, arcname=node.name)
+            shasums = root / "SHASUMS256.txt"
+            shasums.write_text(hashlib.sha256(node_archive.read_bytes()).hexdigest() + "  " + node_archive.name + "\n")
             seed_dir = root / "seed/assets/runtime"
             seed_dir.mkdir(parents=True)
             system = {"etc/os-release": (b"ID=ubuntu\n", 0o644),
                       "opt/python/bin/python3": (b"immutable python", 0o755),
-                      "opt/node/bin/node": (b"immutable node", 0o755),
+                      "opt/node/bin/node": (b"retired node", 0o755),
+                       "opt/node/retired-file": (b"must disappear", 0o644),
                       "usr/local/lib/node_modules/pnpm/bin/pnpm.mjs": (b"immutable pnpm", 0o755),
                       "var/lib/dpkg/status": (b"immutable dpkg", 0o644),
                       "root/seed-marker": (b"immutable fixture, not a phone home", 0o600)}
@@ -215,7 +232,7 @@ class OfficialArchiveIntegrationTest(unittest.TestCase):
             seed = {"abi": "arm64-v8a", "rootfs": archive.name, "rootfsBytes": archive.stat().st_size,
                     "rootfsSha256": digest(archive.read_bytes()), "nodeVersion": "24", "pnpmVersion": "11",
                     "ubuntuVersion": "24.04", "prootVersion": "5",
-                    "upgrade": {"schema": 1, "baseId": "immutable-base-fixture",
+                    "upgrade": {"schema": 1, "baseId": "a" * 64,
                                 "paths": list(current_paths) + ["opt/retired-seed-slot"]},
                     "launch": {"argv": ["proot", "exec /usr/local/bin/dsh web --patch /etc/dsh-app/dsh-web.patch.yml --no-open"]},
                     "jniLibs": {"libproot.so": {"bytes": native.stat().st_size, "sha256": digest(native.read_bytes())}},
@@ -223,12 +240,19 @@ class OfficialArchiveIntegrationTest(unittest.TestCase):
                     "directEngine": {"old": True}, "pluginRegistries": {"old": True}}
             manifest_path = seed_dir / "manifest.json"
             manifest_path.write_text(json.dumps(seed), encoding="utf-8")
+            identity = {"schema": 1, "kind": "immutable-archive", "source": str(archive),
+                        "sha256": digest(archive.read_bytes()), "manifestSha256": digest(manifest_path.read_bytes()),
+                        "rootfsSha256": seed["rootfsSha256"], "baseId": seed["upgrade"]["baseId"]}
+            identity_path = root / "seed/seed-identity.json"
+            identity_path.write_text(json.dumps(identity))
             seed_before = archive.read_bytes()
             hashes = []
             for iteration in range(2):
                 output = root / ("out" + str(iteration))
                 result = subprocess.run([sys.executable, "-I", str(runtime / "build-official-runtime.py"),
                                          "--seed-manifest", str(manifest_path), "--official-prefix", str(prefix),
+                                         "--seed-identity", str(identity_path), "--node-prefix", str(node),
+                                         "--node-archive", str(node_archive), "--node-shasums", str(shasums),
                                          "--output", str(output), "--work", str(root / ("work" + str(iteration)))],
                                         capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
@@ -259,16 +283,26 @@ class OfficialArchiveIntegrationTest(unittest.TestCase):
                            "node_modules/pkg/tool.exe", "node_modules/pkg/prebuilds/linux-x64/addon.node",
                            "node_modules/pkg/prebuilds/linux-arm64-musl/addon.node", "node_modules/pkg/native-x64.node",
                            "node_modules/pkg/native-musl.node"}
-                expected_files = set(system) | {"opt/dsh/" + name for name in files.keys() - removed}
+                expected_files = {name for name in system if not name.startswith("opt/node/")}
+                expected_files |= {"opt/node/" + name for name in node_files}
+                expected_files |= {"opt/dsh/" + name for name in files.keys() - removed}
                 expected_files |= {"opt/dsh/package-lock.json", "etc/dsh-app/runtime.json", "usr/local/bin/dsh"}
                 with tarfile.open(final, "r:xz") as tar:
                     members = tar.getmembers()
                     self.assertEqual(expected_files, {m.name for m in members if m.isreg()})
-                    self.assertEqual({"usr/local/bin/python3"}, {m.name for m in members if m.issym()})
+                    self.assertEqual({"usr/local/bin/python3", "opt/node/bin/npm"}, {m.name for m in members if m.issym()})
+                    self.assertNotIn("opt/node/retired-file", {m.name for m in members})
+                    for name, content in node_files.items():
+                        self.assertEqual(content, tar.extractfile("opt/node/" + name).read())
+                    self.assertEqual("24.22.3", manifest["nodeVersion"])
+                    self.assertEqual(identity, manifest["build"]["systemSeedIdentity"])
+                    self.assertEqual(digest(node_archive.read_bytes()), manifest["build"]["node"]["archiveSha256"])
                     self.assertEqual("../../../opt/python/bin/python3", tar.getmember("usr/local/bin/python3").linkname)
                     self.assertFalse(any(m.name == "opt/dsh-go" or m.name.startswith("opt/dsh-go/") for m in members))
                     self.assertEqual([], [m.name for m in members if m.name in retired and m.name != "usr/local/bin/dsh"])
                     for name, (content, mode) in system.items():
+                        if name.startswith("opt/node/"):
+                            continue
                         self.assertEqual(content, tar.extractfile(name).read())
                         self.assertEqual(mode, tar.getmember(name).mode)
                     for name in files.keys() - removed:
