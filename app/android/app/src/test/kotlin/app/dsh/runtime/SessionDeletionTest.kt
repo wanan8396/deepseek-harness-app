@@ -49,6 +49,19 @@ class SessionDeletionTest {
         assertEquals("project", SessionDeletion.projectOf(rootfs, id))
     }
 
+    @Test fun officialMaximumLengthProjectAndNoCwdKeepTheSameSessionLayout() {
+        val rootfs = temp.newFolder("rootfs")
+        // alpha.4 JSONL projectKey: `--` + at most 251 ASCII characters + `--`.
+        val project = "--" + "a".repeat(251) + "--"
+        val target = session(rootfs, project)
+        File(target, "session.v4.jsonl.zstd").writeText("v4")
+        val noCwd = File(SessionDeletion.sessionsRoot(rootfs), "_no-cwd").also { check(it.mkdir()) }
+        assertEquals(mapOf(project to listOf(id)), SessionDeletion.list(rootfs))
+        assertEquals(project, SessionDeletion.resolveAndDelete(rootfs, "", id).project)
+        assertFalse(target.exists()); assertTrue(noCwd.isDirectory)
+        failure("session_project_invalid") { SessionDeletion.validateRequest("a".repeat(256), id) }
+    }
+
     @Test fun duplicateIdsAreNotGuessed() {
         val rootfs = temp.newFolder("rootfs")
         val one = session(rootfs, "one")

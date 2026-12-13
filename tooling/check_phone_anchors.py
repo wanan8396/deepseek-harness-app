@@ -31,6 +31,10 @@ VAR = re.compile(r'(--dsh-[a-z0-9-]+)')
 # A build that drops them keeps working; it only loses a redundant trigger.
 ADVISORY = {'data-theme', 'data-color-scheme'}
 
+# Local opt-out recognized by ownsHorizontalTouch and covered in test_web_swipe.
+# It can be supplied by plugins and need not exist in the official UI bundle.
+PHONE_EXTENSION_ATTRIBUTES = {'data-dsh-no-swipe'}
+
 
 def anchors() -> dict[str, set[str]]:
     slots, attrs, classes, vars_ = set(), set(), set(), set()
@@ -42,6 +46,7 @@ def anchors() -> dict[str, set[str]]:
         vars_.update(VAR.findall(text))
     # data-slot itself is covered by the slot check.
     attrs.discard('data-slot')
+    attrs.difference_update(PHONE_EXTENSION_ATTRIBUTES)
     return {'slot': slots, 'attribute': attrs, 'class': classes, 'variable': vars_}
 
 

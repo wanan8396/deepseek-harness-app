@@ -340,11 +340,19 @@
   var contextPresses = new WeakMap();
   var pendingContextPress = null;
   var contextPressGeneration = 0;
+  // Official content that owns a named-anchor portal. Every official region
+  // publishes a data-slot, so the app places any portal anchored inside one:
+  // a fixed list of regions kept missing new panels (the environment row, the
+  // hero workspace chip, file deliverables…) and their menus landed in the
+  // page corner. Portals whose anchor is not in official content stay upstream.
+  var MENU_ANCHOR_SCOPE = '[data-slot]';
   document.addEventListener('contextmenu', function (event) {
     var generation = ++contextPressGeneration;
-    var row = event.target && event.target.closest && event.target.closest(
-      '[data-slot="sidebar"] [role="treeitem"][class*="_sessionRow"], [data-slot="sidebar"] [role="treeitem"][class*="_projectRow"]'
-    );
+    // A long press can open the official context menu anywhere in official
+    // content: a sidebar row, but also a file path in the preview panel. Bind
+    // the host region and the exact press point; the menu still belongs to the
+    // webpage and this never consumes the event or picks an action.
+    var row = event.target && event.target.closest && event.target.closest('[data-slot]');
     pendingContextPress = null;
     if (!row || event.target.closest('[data-context-menu-trigger]')) return;
     var rect = row.getBoundingClientRect();
@@ -355,12 +363,25 @@
     // event, open a menu or select/delete a row on the page's behalf.
     requestAnimationFrame(function () {
       if (generation !== contextPressGeneration || !event.defaultPrevented || !row.isConnected) return;
-      pendingContextPress = { row: row, x: x, y: y, dx: x - rect.left, dy: y - rect.top, before: before };
+      pendingContextPress = { row: row, x: x, y: y, dx: x - rect.left, dy: y - rect.top, before: before, at: Date.now() };
       scheduleAccountMenu();
     });
   }, true);
   function portalSet(menu, prop, value) {
     if (menu.style.getPropertyValue(prop) !== value) menu.style.setProperty(prop, value);
+  }
+  // CSS anchor positioning is an inline declaration on the portal and its
+  // anchor. Read the authored declaration as well: a browser that does not
+  // expose the property through CSSStyleDeclaration must still be placed here.
+  function declaredStyle(el, prop) {
+    var value = el.style.getPropertyValue(prop) || el.style[prop.replace(/-([a-z])/g, function (_, c) {
+      return c.toUpperCase();
+    })] || '';
+    if (!value) {
+      var match = new RegExp('(?:^|;)\\s*' + prop + '\\s*:\\s*([^;]+)').exec(el.getAttribute('style') || '');
+      if (match) value = match[1];
+    }
+    return String(value).trim();
   }
   function portalPlace(menu, a, bounds, side, align, gap, submenu) {
     var above = Math.max(0, Math.min(a.top - gap, bounds.bottom) - bounds.top);
@@ -390,6 +411,33 @@
     portalSet(menu, '--dsh-app-account-menu-left', (left - offsetX) + 'px');
     portalSet(menu, '--dsh-app-account-menu-top', (top - offsetY) + 'px');
   }
+  // Bind one official long press to the menu it opened: a fresh portal absent
+  // from the press snapshot whose named anchor sits on the press point.
+  function pressFor(menu, anchor) {
+    var press = contextPresses.get(menu);
+    if (press) {
+      if (press.row && press.row.isConnected) return press;
+      contextPresses.delete(menu);
+      return null;
+    }
+    var pending = pendingContextPress;
+    if (!pending || pending.before.has(menu)) return null;
+    if (!anchor) {
+      // Some long-press menus publish no named anchor at all: accept the fresh
+      // portal the press produced, within a short window.
+      if (Date.now() - (pending.at || 0) > 1500) return null;
+      contextPresses.set(menu, pending);
+      pendingContextPress = null;
+      return pending;
+    }
+    var left = parseFloat(declaredStyle(anchor, 'left'));
+    var top = parseFloat(declaredStyle(anchor, 'top'));
+    if (!Number.isFinite(left) || !Number.isFinite(top) ||
+        Math.abs(left - pending.x) >= 2 || Math.abs(top - pending.y) >= 2) return null;
+    contextPresses.set(menu, pending);
+    pendingContextPress = null;
+    return pending;
+  }
   function accountMenuLayout() {
     var html = document.documentElement;
     var active = html.hasAttribute('data-dsh-app-lite') &&
@@ -408,10 +456,9 @@
       var menu = menus[i], anchor = null, trigger = null;
       var tooltip = menu.getAttribute('role') === 'tooltip';
       var submenu = menu.getAttribute('data-submenu-layout');
-      var name = (menu.style.getPropertyValue('position-anchor') || menu.style.positionAnchor ||
-        menu.style.getPropertyValue('--dsh-submenu-parent') || '').trim();
+      var name = declaredStyle(menu, 'position-anchor') || declaredStyle(menu, '--dsh-submenu-parent');
       for (var j = 0; active && name && j < anchors.length; j++) {
-        var names = (anchors[j].style.getPropertyValue('anchor-name') || anchors[j].style.anchorName || '').split(',');
+        var names = declaredStyle(anchors[j], 'anchor-name').split(',');
         if (names.some(function (entry) { return entry.trim() === name; })) { anchor = anchors[j]; break; }
       }
       if (active && tooltip && menu.id) {
@@ -420,13 +467,18 @@
           if ((described[d].getAttribute('aria-describedby') || '').split(/\s+/).indexOf(menu.id) >= 0) { anchor = described[d]; break; }
         }
       }
+      var pressedPoint = pressFor(menu, anchor);
       if (anchor && menu.hasAttribute('data-context-menu')) {
         // ContextMenuButton passes rect.left/bottom as anchorPoint. The named
         // span is in shell.overlay, not next to the clicked row. Bind only the
         // exact expanded trigger matching that point; retain it while scrolling.
         trigger = contextTriggers.get(menu);
         if (!trigger || !trigger.isConnected) {
-          var candidates = document.querySelectorAll('[data-slot="sidebar"] [data-context-menu-trigger][aria-expanded="true"], [data-slot="conversation.session.header"] [data-context-menu-trigger][aria-expanded="true"]');
+          var candidates = document.querySelectorAll(
+            MENU_ANCHOR_SCOPE.split(', ').map(function (scope) {
+              return scope + ' [data-context-menu-trigger][aria-expanded="true"]';
+            }).join(', ')
+          );
           var x = parseFloat(anchor.style.left), y = parseFloat(anchor.style.top);
           var matched = [];
           for (var c = 0; c < candidates.length; c++) {
@@ -436,22 +488,17 @@
           trigger = matched.length === 1 ? matched[0] : null;
           if (trigger) contextTriggers.set(menu, trigger);
         }
-        var press = contextPresses.get(menu);
-        var pending = pendingContextPress;
-        if (!trigger && !press && pending && !pending.before.has(menu) &&
-            Math.abs(parseFloat(anchor.style.left) - pending.x) < 2 &&
-            Math.abs(parseFloat(anchor.style.top) - pending.y) < 2) {
-          press = pending;
-          contextPresses.set(menu, press);
-          pendingContextPress = null;
-        }
+        var press = pressedPoint;
         if (!trigger && press) {
           trigger = press.row;
           if (!trigger.isConnected) contextPresses.delete(menu);
         }
         anchor = trigger;
       }
-      var scope = anchor && anchor.closest('[data-slot="sidebar"], [data-slot="conversation.session.header"], [data-composer-stat], [data-dsh-app-anchor-popup]');
+      // A context menu whose named anchor is a zero-size point (or is absent
+      // after a long press) is placed at the press point itself.
+      if (!anchor && pressedPoint && pressedPoint.row && pressedPoint.row.isConnected) anchor = pressedPoint.row;
+      var scope = anchor && anchor.closest(MENU_ANCHOR_SCOPE + ', [data-dsh-app-anchor-popup]');
       if (!trigger && anchor && !tooltip && !submenu) trigger = anchor.matches('[aria-haspopup]') ? anchor : anchor.querySelector('[aria-haspopup]');
       // ContextMeter is a sibling of the stats slot, not data-composer-stat.
       // Its independent named anchor and dialog trigger must both match.
@@ -472,8 +519,10 @@
       if (settingsMenu) scope = anchor;
       var closing = /^(dismiss|replace)$/.test(menu.getAttribute('data-menu-phase') || '');
       var a = anchor && anchor.getBoundingClientRect();
-      var pressed = contextPresses.get(menu);
-      if (a && pressed) {
+      var pressed = pressedPoint;
+      if (pressed && (!a || a.width <= 0 || a.height <= 0 || anchor === pressed.row)) {
+        a = { left: pressed.x, right: pressed.x + 1, top: pressed.y, bottom: pressed.y + 1, width: 1, height: 1 };
+      } else if (a && pressed) {
         var px = a.left + pressed.dx, py = a.top + pressed.dy;
         a = { left: px, right: px + 1, top: py, bottom: py + 1, width: 1, height: 1 };
       }

@@ -23,7 +23,8 @@ The computer and phone have separate lists. Switching the connection does not co
 The three-dot button beside a sidebar entry opens that entry's official menu. Where touch-and-hold opens a context menu, its target is still the entry you held. If holding only selects text, use the three-dot button. Check the title and workspace before choosing an action.
 
 - Archiving a conversation organizes or hides the record; it is not permanent deletion. Unarchive an archived conversation before opening it. Work in progress may be stopped; follow the webpage's notice.
-- The current ordinary official conversation menu offers archive and unarchive, not the old phone bridge's permanent-deletion flow or its four-second undo promise.
+- Official conversation menus offer archive and unarchive. In local mode the App also adds a Delete conversation confirmation: check its title before confirming permanent removal of that conversation directory, with no four-second undo. A Root launch uses its current Root channel; computer webpages do not use the phone deletion channel.
+- Archive all conversations in a workspace menu applies to that workspace and is not permanent deletion. It is separate from deleting one conversation.
 - Deleting a workspace removes its listing only. Its directory and conversation records remain, and the conversations move to Ungrouped. This does not empty the disk directory.
 - If a different computer version provides another deletion action, read that confirmation before proceeding. Deleting records, removing workspace listings and deleting files are different actions; do not assume an undo exists.
 
