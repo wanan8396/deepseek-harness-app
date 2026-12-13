@@ -29,7 +29,7 @@ With the phone webpage layout enabled, swipe horizontally with one finger on ord
 - Swipe right by roughly a thumb's width on the conversation to open conversations and workspaces; swipe left while the sidebar is open to close it.
 - Swipe right in settings overlays, plugin details, automations or the fullscreen files panel to take the page's existing Back action. Menus and overlays close first, one layer per gesture.
 - On phone-shell pages such as local settings, permissions and computer connections, swipe right from just inside the left edge. A short drag settles back. System edge Back remains available.
-- Vertical scrolling, diagonal drags, long-press selection, pinch zoom, text inputs, terminals, editors and horizontally scrolling code or tables retain their gestures. Start outside those surfaces to navigate.
+- Pinching or double-tapping and dragging does not zoom the whole conversation in the app. Vertical scrolling, long-press selection and horizontal scrolling in code and tables still work. Start navigation swipes outside inputs, terminals, editors and horizontal scrollers.
 
 The whale, page Back controls and system Back remain available. Wide desktop layouts retain their existing behavior; webpage swipes follow the page's available Back controls.
 

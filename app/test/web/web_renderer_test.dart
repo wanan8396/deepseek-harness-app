@@ -82,6 +82,7 @@ void main() {
     expect(_web.controllers, hasLength(2));
     final second = _web.controllers.last;
     expect(second.loads, [_url]);
+    expect(second.calls, containsAllInOrder(['enableZoom(false)', 'loadRequest']));
     expect(_islands.attached.map((a) => a.id), [first.webViewIdentifier, second.webViewIdentifier]);
     expect(find.text('网页已关闭'), findsNothing);
     expect(find.byKey(fakeWebViewKey), findsOneWidget);
