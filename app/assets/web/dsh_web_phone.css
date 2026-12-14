@@ -40,6 +40,12 @@
 
 /* ── Both layouts ─────────────────────────────────────────────────────────── */
 
+/* Keep native scrolling on both axes without browser pinch or double-tap zoom.
+   No touch event is cancelled, so embedded viewers can handle their own gestures. */
+:root[data-dsh-app-layout] {
+  touch-action: pan-x pan-y;
+}
+
 /* Full-screen layers clear the app's controls and the gesture bar. The app
    pins #root inside the safe area (--dsh-app-inset-*); modal backdrops are
    fixed to the viewport, so they get the same insets here (the drawer below

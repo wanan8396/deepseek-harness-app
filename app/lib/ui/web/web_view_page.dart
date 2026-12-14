@@ -757,6 +757,9 @@ class _WebViewPageState extends State<WebViewPage> {
     await Future.wait(
       [
         controller.setJavaScriptMode(JavaScriptMode.unrestricted),
+        // Disable page zoom before navigation, including after renderer recovery.
+        // The app's text scale and gestures handled by the page stay independent.
+        if (widget.dshWeb) controller.enableZoom(false),
         _files.attach(controller),
         controller.setNavigationDelegate(
           NavigationDelegate(

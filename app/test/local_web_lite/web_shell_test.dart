@@ -220,6 +220,12 @@ void main() {
     });
 
     for (final computer in [false, true]) {
+      testWidgets('DSH disables page zoom before the first load, computer=$computer', (tester) async {
+        final page = await _liveHome(tester, const Size(363, 716), computer: computer);
+        expect(page.calls, containsAllInOrder(['enableZoom(false)', 'loadRequest']));
+        expect(page.calls, isNot(contains('enableZoom(true)')));
+      });
+
       testWidgets(
         'whale toggles the live web sidebar; connection entry alone opens native routes, computer=$computer',
         (tester) async {

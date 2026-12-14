@@ -192,9 +192,8 @@
   );
 
   // Touch navigation uses the same drawer and Back actions as the buttons.
-  // Observe first; claim only a horizontal single-finger drag. A touchmove
-  // listener (not pointer capture or a viewport-wide touch-action rule) keeps
-  // vertical scrolling, text selection and pinch zoom available to WebView.
+  // Claim only horizontal single-finger drags. Leave vertical scrolling,
+  // text selection and viewer gestures alone; the shell disables page zoom.
   var swipe = null;
   var swipeClickUntil = 0;
   var swipeSlop = 12;

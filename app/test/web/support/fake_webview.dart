@@ -66,6 +66,9 @@ class FakeWebViewController extends PlatformWebViewController {
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
   @override
+  Future<void> enableZoom(bool enabled) async => calls.add('enableZoom($enabled)');
+
+  @override
   Future<void> setBackgroundColor(Color color) async {}
 
   @override
