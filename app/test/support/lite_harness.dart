@@ -165,5 +165,5 @@ void mockClipboard(WidgetTester tester) => tester.binding.defaultBinaryMessenger
 
 const runningStatus = RuntimeStatus(phase: RuntimePhase.running, abi: 'arm64-v8a',
   bundledVersion: 'official-rc1-fixture', installedVersion: 'official-rc1-fixture',
-  dshVersion: '0.3.0-rc.1', nodeVersion: '24.22.3', baseUrl: 'http://127.0.0.1:3080', token: 'fixture-token');
+  dshVersion: '0.3.0-rc.2', nodeVersion: '24.22.3', baseUrl: 'http://127.0.0.1:3080', token: 'fixture-token');
 const sampleLogs = ['[dsh-app] runtime ready', 'dsh web: http://127.0.0.1:3080/?token=•••'];

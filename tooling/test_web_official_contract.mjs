@@ -49,7 +49,7 @@ function harness(t) {
   assert(roster && boot > 0, 'Published static-module roster and boot seam must be identifiable');
   w.eval(core.slice(0, boot).replaceAll('import.meta.url', JSON.stringify('http://127.0.0.1:3080/fixture-core.js')) + `;window.__contractStatic=${roster[1]}();`);
   for (const manifest of w.__contractStatic) w.__ModuleLoader__.load(manifest);
-  assert.equal(JSON.parse(read('dsh', 'package.json')).version, '0.3.0-rc.1');
+  assert.equal(JSON.parse(read('dsh', 'package.json')).version, '0.3.0-rc.2');
 
   const expose = {
     'dsh-client-ui-renderer': 'ScopeBindingProvider,RootStandardProvider,HostContext',
