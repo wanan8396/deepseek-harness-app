@@ -50,8 +50,12 @@
    pins #root inside the safe area (--dsh-app-inset-*); modal backdrops are
    fixed to the viewport, so they get the same insets here (the drawer below
    does too). Menus and popovers are positioned from their anchors, which
-   already moved with #root, so they need nothing. */
-body > [class*="_overlay"] {
+   already moved with #root, so they need nothing. DSH 0.3.0-rc.2 renders
+   dialogs through useDocumentPortal(): body > div[data-document-portal] >
+   div.<hash>_overlay, so the portal wrapper is matched alongside the old
+   direct child. */
+body > [class*="_overlay"],
+body > [data-document-portal] > [class*="_overlay"] {
   top: var(--dsh-app-inset-top, 0px) !important;
   bottom: var(--dsh-app-inset-bottom, 0px) !important;
   height: auto !important;
@@ -412,7 +416,8 @@ body > [class*="_overlay"] {
 @media (max-width: 760px), (max-height: 600px) {
   /* Edge to edge: the sheet runs under the app's buttons and the system
      bars and pads its content clear of them instead. */
-  :root[data-dsh-app-layout="drawer"]:not(:has([data-sidebar-drawer])) body > [class*="_overlay"]:has([data-slot="settings.section"]) {
+  :root[data-dsh-app-layout="drawer"]:not(:has([data-sidebar-drawer])) body > [class*="_overlay"]:has([data-slot="settings.section"]),
+  :root[data-dsh-app-layout="drawer"]:not(:has([data-sidebar-drawer])) body > [data-document-portal] > [class*="_overlay"]:has([data-slot="settings.section"]) {
     top: 0 !important;
     bottom: 0 !important;
     padding: 0 !important;
@@ -521,6 +526,7 @@ body > [class*="_overlay"] {
 
   /* Other dialogs: fit the screen, let footers wrap tidily. */
   :root[data-dsh-app-layout="drawer"]:not(:has([data-sidebar-drawer])) body > [class*="_overlay"] > [class*="_panel"]:not(:has(> nav)),
+  :root[data-dsh-app-layout="drawer"]:not(:has([data-sidebar-drawer])) body > [data-document-portal] > [class*="_overlay"] > [class*="_panel"]:not(:has(> nav)),
   :root[data-dsh-app-layout="drawer"]:not(:has([data-sidebar-drawer])) [role="dialog"] {
     max-width: calc(100vw - 24px) !important;
   }
@@ -534,9 +540,12 @@ body > [class*="_overlay"] {
 /* Lite's native controls step aside while a real modal is open. Its webpage
    settings should then occupy the system-safe viewport, not reserve the old
    floating hamburger/header and whale-footer rows. The variable is emitted
-   only by the lite root page, so the full edition keeps its existing layout. */
+   only by the lite root page, so the full edition keeps its existing layout.
+   DSH 0.3.0-rc.2 wraps the overlay in div[data-document-portal]; both the
+   old direct child and the portal child are matched. */
 @media (max-width: 760px), (max-height: 600px) {
-  :root:root[data-dsh-app-lite] body > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]) {
+  :root:root[data-dsh-app-lite] body > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]),
+  :root:root[data-dsh-app-lite] body > [data-document-portal] > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]) {
     position: fixed !important;
     top: 0 !important;
     bottom: 0 !important;
@@ -545,7 +554,8 @@ body > [class*="_overlay"] {
     padding: var(--dsh-app-safe-top, 0px) 0 var(--dsh-app-safe-bottom, 0px) !important;
     background: var(--dsw-alias-bg-layer-2, #fff) !important;
   }
-  :root:root[data-dsh-app-lite] body > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]) > [class*="_mask"] {
+  :root:root[data-dsh-app-lite] body > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]) > [class*="_mask"],
+  :root:root[data-dsh-app-lite] body > [data-document-portal] > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]) > [class*="_mask"] {
     display: none !important;
   }
   :root:root[data-dsh-app-lite] [data-shortcut-modal="settings"] {

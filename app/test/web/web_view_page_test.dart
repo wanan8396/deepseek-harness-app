@@ -177,6 +177,12 @@ void main() {
       expect((typing.keyboard, typing.layerBottom), (260, 260));
       expect(typing.script, contains(':root #root{bottom:260.0px!important}'));
       expect(typing.script, contains(r'body>[class*=\"_overlay\"]{bottom:260.0px!important'));
+      // A document portal mounts its overlay under body too and ends at the
+      // keyboard the same way.
+      expect(
+        typing.script,
+        contains(r'body>[data-document-portal]>[class*=\"_overlay\"]{bottom:260.0px!important'),
+      );
       // Other pages shrink above it instead.
       final other = _resolve(_phoneLandscape, dshWeb: false, adapt: false, keyboard: 260);
       expect((other.rootBottom, other.keyboard, other.layerBottom), (0, 0, 0));
@@ -202,6 +208,15 @@ void main() {
       // keyboard with nothing scrollable.
       final typing = _resolve(_phonePortrait, keyboard: 320);
       expect(typing.script, contains(r'body>[class*=\"_overlay\"]>[class*=\"_panel\"]:not(:has(>nav))'));
+      // The same cap covers a panel inside a document portal.
+      expect(
+        typing.script,
+        contains(
+          r'body>[data-document-portal]>[class*=\"_overlay\"]>[class*=\"_panel\"]:not(:has(>nav)),'
+          r':root [role=\"dialog\"]:not(:has(>nav))'
+          '{max-height:calc(100dvh - 320.0px - 24px)!important',
+        ),
+      );
       expect(typing.script, contains('max-height:calc(100dvh - 320.0px - 24px)!important'));
       expect(typing.script, contains('overflow-y:auto!important'));
       // At rest nothing is capped: the full-height settings sheet and every

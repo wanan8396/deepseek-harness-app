@@ -500,12 +500,17 @@ class WebPageInsets {
     final typing = keyboard > 0
         ? ':root #root{bottom:$k!important}'
               ':root body>[class*="_overlay"]{bottom:$k!important}'
+              // A document portal (the settings sheet's mount) is a child of
+              // body, so its overlay is not `body > _overlay`: lift it the
+              // same way so the sheet stays clear of the status bar.
+              ':root body>[data-document-portal]>[class*="_overlay"]{bottom:$k!important}'
               // A dialog panel (add a provider, rename, confirm) centres itself
               // in the WebView, whose height the keyboard never changes: only
               // its own max-height limit moves its fields up. Without this the
               // last rows — an API key input — stayed under the keyboard with
               // nothing to scroll. Cap it to the room left and let it scroll.
               ':root body>[class*="_overlay"]>[class*="_panel"]:not(:has(>nav)),'
+              ':root body>[data-document-portal]>[class*="_overlay"]>[class*="_panel"]:not(:has(>nav)),'
               ':root [role="dialog"]:not(:has(>nav))'
               '{max-height:calc(100dvh - $k - 24px)!important;overflow-y:auto!important;overscroll-behavior:contain}'
               ':root:root[data-dsh-app-layout="drawer"] [class*="_sidebarCol"] [data-slot="sidebar"]>[class*="_root"]'
