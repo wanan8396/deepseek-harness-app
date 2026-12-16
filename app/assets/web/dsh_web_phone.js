@@ -386,10 +386,22 @@
     var above = Math.max(0, Math.min(a.top - gap, bounds.bottom) - bounds.top);
     var below = Math.max(0, bounds.bottom - Math.max(a.bottom + gap, bounds.top));
     var needed = Math.min(menu.scrollHeight, 160);
+    var sidebarContext = menu.hasAttribute('data-dsh-app-sidebar-menu') && menu.hasAttribute('data-context-menu');
+    if (sidebarContext) {
+      // A constrained card's scrollHeight omits rows hidden in its independently
+      // scrolling viewport. Include that missing height as well as the pinned
+      // archive/delete footer; 160px only fitted the first few session actions.
+      var viewport = menu.querySelector(':scope > [class*="_viewport"]');
+      needed = Math.max(menu.scrollHeight, menu.getBoundingClientRect().height);
+      if (viewport) needed += Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    }
     var up = side === 'top' ? above >= needed || above >= below : below < needed && above > below;
     var horizontal = side === 'right' || side === 'left';
     var page = submenu === 'page';
-    var height = horizontal || submenu ? bounds.bottom - bounds.top : up ? above : below;
+    // Session actions may straddle their trigger when neither side alone fits.
+    // Use the whole safe viewport and clamp below, rather than squeezing the
+    // main rows above the footer. Only a genuinely short viewport must scroll.
+    var height = horizontal || submenu || sidebarContext ? bounds.bottom - bounds.top : up ? above : below;
     portalSet(menu, '--dsh-app-account-menu-height', Math.max(0, height) + 'px');
     portalSet(menu, '--dsh-app-account-menu-width', Math.max(0, bounds.right - bounds.left) + 'px');
     var r = menu.getBoundingClientRect();
