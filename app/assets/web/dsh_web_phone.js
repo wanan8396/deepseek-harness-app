@@ -45,6 +45,39 @@
       '[data-slot="sidebar"] [class*="_logoRow"] button[class*="_iconButton"]'
     );
   }
+  // The official drawer autofocuses its toggle while the column is sliding
+  // open. A keyboard-originated focus makes Tooltip measure the still
+  // off-screen anchor and clamp its bubble to the left margin, over New
+  // Session. On a touch drawer that hint is not actionable: the scrim and
+  // swipe close it. Suppress only the toggle's own non-pinned portal tooltip
+  // while the drawer is up; its aria-label keeps the button accessible.
+  function suppressToggleTooltip(menu) {
+    var html = document.documentElement;
+    var active = html.hasAttribute('data-dsh-app-lite') &&
+      html.getAttribute('data-dsh-app-layout') === 'drawer' && sidebarOpen();
+    var hide = false;
+    if (active && menu.getAttribute('role') === 'tooltip' && !menu.hasAttribute('data-pinned')) {
+      var toggle = toggleButton();
+      var label = toggle && toggle.getAttribute('aria-label');
+      // Tooltip renders the text in its label span and may append shortcut
+      // keycaps; compare the label itself so a longer, unrelated tooltip is
+      // never mistaken for the toggle's.
+      var labelNode = menu.querySelector('[class*="_label"]');
+      var text = String((labelNode || menu).textContent || '').trim();
+      var owns = menu.closest('[data-slot="sidebar"]') ||
+        (menu.parentElement === document.body && menu.hasAttribute('data-portal'));
+      hide = !!owns && !!label && text === label;
+    }
+    if (hide) {
+      if (!menu.hasAttribute('data-dsh-app-suppress-tooltip')) menu.setAttribute('data-dsh-app-suppress-tooltip', '');
+    } else if (menu.hasAttribute('data-dsh-app-suppress-tooltip')) {
+      menu.removeAttribute('data-dsh-app-suppress-tooltip');
+    }
+  }
+  function syncToggleTooltips() {
+    var tooltips = document.querySelectorAll('[role="tooltip"]');
+    for (var i = 0; i < tooltips.length; i++) suppressToggleTooltip(tooltips[i]);
+  }
   var toggling = false;
   function setExpanded(open) {
     if (expanded() === open) return;
@@ -78,6 +111,7 @@
       // Folded behind the slide, where it can't be seen.
       if (rightPanel()) setTimeout(function () { if (!sidebarOpen()) setExpanded(false); }, 360);
     }
+    syncToggleTooltips();
   }
 
   // Ready for the drawer: the official sidebar expanded underneath (unless a
@@ -450,6 +484,10 @@
     return pending;
   }
   function accountMenuLayout() {
+    // Also re-evaluate the autofocus tooltip when a frame attribute changes
+    // (official drawer open/closed, layout switch, rotation), not only on
+    // body childList mutations.
+    syncToggleTooltips();
     var html = document.documentElement;
     var active = html.hasAttribute('data-dsh-app-lite') &&
       html.getAttribute('data-dsh-app-layout') === 'drawer';
@@ -466,6 +504,7 @@
     for (var i = 0; i < menus.length; i++) {
       var menu = menus[i], anchor = null, trigger = null;
       var tooltip = menu.getAttribute('role') === 'tooltip';
+      if (tooltip) suppressToggleTooltip(menu);
       var submenu = menu.getAttribute('data-submenu-layout');
       var name = declaredStyle(menu, 'position-anchor') || declaredStyle(menu, '--dsh-submenu-parent');
       for (var j = 0; active && name && j < anchors.length; j++) {
@@ -562,8 +601,19 @@
   }
   new MutationObserver(scheduleAccountMenu).observe(document.documentElement, {
     subtree: true, childList: true, attributes: true,
-    attributeFilter: ['style', 'class', 'role', 'aria-expanded', 'aria-describedby', 'data-submenu-layout', 'data-anchor-side', 'data-anchor-align', 'inert', 'hidden', 'data-dsh-app-layout', 'data-dsh-app-lite'],
+    attributeFilter: ['style', 'class', 'role', 'aria-expanded', 'aria-describedby', 'data-submenu-layout', 'data-anchor-side', 'data-anchor-align', 'inert', 'hidden', 'data-dsh-app-layout', 'data-dsh-app-lite', 'data-dsh-app-drawer', 'data-sidebar-drawer', 'data-sidebar-collapsed'],
   });
+  // Mark the autofocus tooltip synchronously on insertion, before its
+  // ResizeObserver makes it visible, so the stale bubble never paints.
+  if (document.body) {
+    new MutationObserver(function () {
+      // The window can be closing while queued mutations still deliver.
+      if (document && document.body) syncToggleTooltips();
+    }).observe(document.body, { childList: true });
+  } else {
+    document.addEventListener('DOMContentLoaded', function () { syncToggleTooltips(); });
+  }
+  syncToggleTooltips();
   document.addEventListener('scroll', scheduleAccountMenu, { capture: true, passive: true });
   document.addEventListener('transitionend', scheduleAccountMenu, { passive: true });
   window.addEventListener('resize', scheduleAccountMenu, { passive: true });

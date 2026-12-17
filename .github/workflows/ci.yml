@@ -84,7 +84,7 @@ jobs:
           node --test tooling/test_web_swipe.mjs tooling/test_web_settings_document.mjs \
             tooling/test_web_portal_overlay.mjs tooling/test_web_session_delete.mjs \
             tooling/test_web_official_contract.mjs tooling/test_web_environment_menu_layout.mjs \
-            tooling/test_web_session_menu_layout.mjs
+            tooling/test_web_session_menu_layout.mjs tooling/test_web_sidebar_tooltip.mjs
       - name: Python desktop regressions
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"

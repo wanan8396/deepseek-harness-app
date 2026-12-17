@@ -223,6 +223,14 @@ body > [data-document-portal] > [class*="_overlay"] {
 :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] body > [data-dsh-app-anchor-popup][data-dsh-app-sidebar-menu][data-context-menu] > [class*="_viewport"] {
   max-height: none !important;
 }
+/* Opening the official drawer autofocuses its toggle. If focus outlives a
+   pointer interaction the Tooltip measures the sliding column's off-screen
+   anchor and clamps its bubble over New Session. dsh_web_phone.js marks only
+   that non-pinned toggle tooltip while the touch drawer is open; its
+   aria-label remains. Other portal tooltips keep upstream behavior. */
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [role="tooltip"][data-dsh-app-suppress-tooltip] {
+  display: none !important;
+}
 /* Scrim beside the open drawer, hung off the drawer itself: a touch on it
    lands on the drawer's column, which neither scrolls nor restyles the
    page under it (on the frame, every touch restyled the whole page first).
