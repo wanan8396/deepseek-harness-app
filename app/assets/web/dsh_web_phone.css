@@ -50,7 +50,7 @@
    pins #root inside the safe area (--dsh-app-inset-*); modal backdrops are
    fixed to the viewport, so they get the same insets here (the drawer below
    does too). Menus and popovers are positioned from their anchors, which
-   already moved with #root, so they need nothing. DSH 0.3.0-rc.2 renders
+   already moved with #root, so they need nothing. DSH 0.3.0-rc.4 renders
    dialogs through useDocumentPortal(): body > div[data-document-portal] >
    div.<hash>_overlay, so the portal wrapper is matched alongside the old
    direct child. */
@@ -556,7 +556,7 @@ body > [data-document-portal] > [class*="_overlay"] {
    settings should then occupy the system-safe viewport, not reserve the old
    floating hamburger/header and whale-footer rows. The variable is emitted
    only by the lite root page, so the full edition keeps its existing layout.
-   DSH 0.3.0-rc.2 wraps the overlay in div[data-document-portal]; both the
+   DSH 0.3.0-rc.4 wraps the overlay in div[data-document-portal]; both the
    old direct child and the portal child are matched. */
 @media (max-width: 760px), (max-height: 600px) {
   :root:root[data-dsh-app-lite] body > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]),
