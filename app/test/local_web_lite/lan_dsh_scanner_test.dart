@@ -7,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// Deterministic LAN scanner tests: no real network traffic, no writes.
 /// The only sockets opened are loopback HttpServers for probeDsh marker tests.
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   LanInterfaceAddress iface(String name, String ip) =>
       LanInterfaceAddress(name, InternetAddress(ip));
 

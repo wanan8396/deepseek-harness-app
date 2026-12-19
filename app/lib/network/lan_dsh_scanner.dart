@@ -96,14 +96,16 @@ class LanDshScanner {
     final networks = <String>{};
     for (final item in interfaces) {
       final name = item.name.toLowerCase();
+      final octets = _privateOctets(item.address);
+      if (octets == null) continue;
+      // Never probe an address that belongs to any local interface, including
+      // excluded cellular/VPN/tether interfaces that happen to share this /24.
+      localAddresses.add(item.address.address);
       // Cellular interfaces are not a LAN; scanning them would probe a carrier
       // subnet and is never what this control is for.
       if (_isCellularName(name)) continue;
-      final octets = _privateOctets(item.address);
-      if (octets == null) continue;
       final prefix = '${octets[0]}.${octets[1]}.${octets[2]}';
       networks.add('$prefix.0/24');
-      localAddresses.add(item.address.address);
       for (var last = 1; last <= 254; last++) {
         hosts.add('$prefix.$last');
       }
