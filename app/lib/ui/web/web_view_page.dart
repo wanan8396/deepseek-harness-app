@@ -20,6 +20,7 @@ import '../theme/theme.dart';
 import 'web_back.dart';
 import 'web_file_chooser.dart';
 import 'web_handle.dart';
+import 'local_history_preview.dart';
 import 'local_settings_document.dart';
 import 'local_session_deletion.dart';
 import 'startup_cover.dart';
@@ -787,6 +788,7 @@ class _WebViewPageState extends State<WebViewPage> {
               _appliedInsets = null;
               _applyInsets();
               if (_localSettingsEnabled) unawaited(_injectSettingsDocument(controller));
+              if (_guestReadable) unawaited(_injectHistoryPreview(controller));
               if (widget._adapt) unawaited(_injectPhoneLayout());
               if (widget.dshWeb) unawaited(_injectBackBridge());
               if (widget.dshWeb) unawaited(_injectOpenBridge());
@@ -862,6 +864,29 @@ class _WebViewPageState extends State<WebViewPage> {
     await _guard.attach(controller, dark: _dark, textZoom: _textZoom);
     if (!mounted || controller != _controller) return;
     await controller.loadRequest(widget.url).catchError((_) {});
+  }
+
+  Future<void> _injectHistoryPreview(WebViewController controller) async {
+    final epoch = _settingsEpoch;
+    try {
+      final status = await _settingsDocuments.status();
+      final url = Uri.tryParse(await controller.currentUrl() ?? '');
+      final scope = localHistoryPreviewScope(
+        runtime: status,
+        launchUrl: widget.url,
+        documentUrl: url,
+        dshWeb: widget.dshWeb,
+        computerWeb: widget.computerWeb,
+      );
+      if (!mounted || controller != _controller || epoch != _settingsEpoch || scope == null) return;
+      final source = await _source('history_preview',
+          () => rootBundle.loadString('assets/web/dsh_web_history_preview.js', cache: false));
+      if (!mounted || controller != _controller || epoch != _settingsEpoch) return;
+      await controller.runJavaScript(source.replaceFirst('__DSH_HISTORY_PREVIEW_SCOPE__', jsonEncode(scope)));
+    } catch (_) {
+      // Storage, a missing runtime or a navigating page must leave the official
+      // history loading, errors and actions entirely unchanged.
+    }
   }
 
   Future<void> _injectSettingsDocument(WebViewController controller) async {
@@ -1341,6 +1366,7 @@ class _WebViewPageState extends State<WebViewPage> {
     final hidden = _hiddenAt;
     _hiddenAt = null;
     if (_localSettingsEnabled && !_gone && !_loading) unawaited(_injectSettingsDocument(_controller));
+    if (_guestReadable && !_gone && !_loading) unawaited(_injectHistoryPreview(_controller));
     if (after != null && hidden != null && !_gone && DateTime.now().difference(hidden) > after) {
       unawaited(_controller.reload());
       return;
