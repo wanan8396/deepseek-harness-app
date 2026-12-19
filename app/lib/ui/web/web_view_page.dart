@@ -864,7 +864,8 @@ class _WebViewPageState extends State<WebViewPage> {
     if (_localSettingsEnabled) {
       // Before the official client boots: only its current-selection key becomes
       // document-local. Cookies, drafts, history and computer pages stay intact.
-      final script = await rootBundle.loadString('assets/web/dsh_web_session_policy.js');
+      final script = _sources['session_policy'] ??=
+          await rootBundle.loadString('assets/web/dsh_web_session_policy.js', cache: false);
       await _guard.installSessionPolicy(widget.url, script);
       if (!mounted || controller != _controller) return;
     }
