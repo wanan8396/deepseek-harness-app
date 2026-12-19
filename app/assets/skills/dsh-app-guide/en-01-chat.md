@@ -4,6 +4,8 @@ Home in DeepSeek harness is the official webpage. Conversations, workspaces, mes
 
 ## Create and select
 
+Local mode opens a blank new conversation after a cold start, reopening the local webpage or restarting the engine, rather than restoring the last page. Current selection is memory-only; history, drafts, accounts and settings remain available from the sidebar. Explicit notification and shortcut targets still open normally. Merely returning from the background keeps the current page. Computer webpages keep their own restoration behavior.
+
 1. Wait for the startup cover to finish, then tap the bottom whale to open the conversations and workspaces sidebar.
 2. Use the sidebar's new-conversation button, choose a workspace or directory offered by the page, and enter your request. Its label can vary with the official webpage language; this guide calls it a new conversation.
 3. Review the composer, model and attachments, then tap Send. Opening a blank page is separate from sending a message.

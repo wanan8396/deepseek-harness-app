@@ -51,7 +51,9 @@ class LocalWebScreen extends ConsumerWidget {
         externalDisabledReason: context.l10n.webLocalAppOnly,
         dshWeb: true,
         phoneLayout: phoneLayout,
-        openTarget: target,
+        // Each new engine/WebView starts blank. Explicit notification/share
+        // navigation still wins over this default in WebViewPage.
+        openTarget: target ?? const DshWebTarget(newSession: true),
         leading: handle,
         leadingAtBottom: handleAtBottom,
         root: handle != null,

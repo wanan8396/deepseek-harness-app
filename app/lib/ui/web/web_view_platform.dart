@@ -17,6 +17,8 @@ abstract class WebViewPlatform {
   static WebViewPlatform instance = MethodChannelWebViewPlatform();
 
   Future<bool> attach(int webViewId, {required bool dark, required int textZoom});
+  /// Install before navigation. Older WebViews fall back to the new-chat bridge.
+  Future<bool> installSessionPolicy(int webViewId, String origin, String script) async => false;
   Future<void> setDark(int webViewId, bool dark);
   Future<void> setTextZoom(int webViewId, int percent);
   Future<void> destroy(int webViewId);
@@ -58,6 +60,10 @@ class MethodChannelWebViewPlatform extends WebViewPlatform {
   @override
   Future<bool> attach(int webViewId, {required bool dark, required int textZoom}) async =>
       await _call<bool>('attach', {'id': webViewId, 'dark': dark, 'textZoom': textZoom}) ?? false;
+
+  @override
+  Future<bool> installSessionPolicy(int webViewId, String origin, String script) async =>
+      await _call<bool>('installSessionPolicy', {'id': webViewId, 'origin': origin, 'script': script}) ?? false;
 
   @override
   Future<void> setDark(int webViewId, bool dark) => _call<void>('setDark', {'id': webViewId, 'dark': dark});

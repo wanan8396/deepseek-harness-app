@@ -861,6 +861,13 @@ class _WebViewPageState extends State<WebViewPage> {
     // After the navigation delegate: the guard wraps the client it set.
     await _guard.attach(controller, dark: _dark, textZoom: _textZoom);
     if (!mounted || controller != _controller) return;
+    if (_localSettingsEnabled) {
+      // Before the official client boots: only its current-selection key becomes
+      // document-local. Cookies, drafts, history and computer pages stay intact.
+      final script = await rootBundle.loadString('assets/web/dsh_web_session_policy.js');
+      await _guard.installSessionPolicy(widget.url, script);
+      if (!mounted || controller != _controller) return;
+    }
     await controller.loadRequest(widget.url).catchError((_) {});
   }
 
@@ -1213,6 +1220,9 @@ class _WebViewPageState extends State<WebViewPage> {
   final _pendingScripts = <String>[];
 
   Future<void> _run(String script) async {
+    // An explicit notification/shortcut/share wins over the initial blank page,
+    // including while the bridge is still loading or the engine is starting.
+    _targetSent = true;
     if (_loading || _error != null || _gone) {
       _pendingScripts.add(script);
       return;

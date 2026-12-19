@@ -57,6 +57,11 @@ class WebViewGuard {
     if (_id case final id?) await _platform.setDark(id, dark);
   }
 
+  Future<bool> installSessionPolicy(Uri url, String script) async {
+    final id = _id;
+    return id != null && await _platform.installSessionPolicy(id, url.origin, script);
+  }
+
   Future<void> setTextZoom(int percent) async {
     if (_id case final id?) await _platform.setTextZoom(id, percent);
   }

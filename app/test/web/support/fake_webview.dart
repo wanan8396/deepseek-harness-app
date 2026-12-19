@@ -175,6 +175,7 @@ class _FakeWebViewWidget extends PlatformWebViewWidget {
 /// records what was attached and destroyed; [gone] plays a renderer loss.
 class FakeNativeWebViewPlatform extends native.WebViewPlatform {
   final attached = <({int id, bool dark, int textZoom})>[];
+  final sessionPolicies = <({int id, String origin, String script})>[];
   final destroyed = <int>[];
   final darkCalls = <(int, bool)>[];
   final _events = StreamController<native.WebViewRendererGone>.broadcast();
@@ -186,6 +187,12 @@ class FakeNativeWebViewPlatform extends native.WebViewPlatform {
   @override
   Future<bool> attach(int webViewId, {required bool dark, required int textZoom}) async {
     attached.add((id: webViewId, dark: dark, textZoom: textZoom));
+    return true;
+  }
+
+  @override
+  Future<bool> installSessionPolicy(int webViewId, String origin, String script) async {
+    sessionPolicies.add((id: webViewId, origin: origin, script: script));
     return true;
   }
 
