@@ -19,10 +19,7 @@ import re
 import sys
 
 WEB = pathlib.Path(__file__).resolve().parents[1] / 'app/assets/web'
-SOURCES = (
-    'dsh_web_phone.css', 'dsh_web_phone.js', 'dsh_web_sidebar.js',
-    'dsh_web_modal.js', 'dsh_web_header.js', 'dsh_web_history_preview.js',
-)
+SOURCES = ('dsh_web_phone.css', 'dsh_web_phone.js', 'dsh_web_sidebar.js', 'dsh_web_modal.js', 'dsh_web_header.js')
 
 SLOT = re.compile(r'data-slot="([^"]+)"')
 ATTR = re.compile(r'\b(data-[a-z0-9-]+)')

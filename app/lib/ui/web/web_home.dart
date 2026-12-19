@@ -77,8 +77,7 @@ class _ComputerWebHomeState extends ConsumerState<_ComputerWebHome> {
       title: context.l10n.webTitle,
       subtitle: widget.url.host,
       allowOpenExternal: true,
-      // DSH owns reconnection. A healthy suspended page keeps its transcript,
-      // draft and scroll position instead of rebuilding them after one minute.
+      reloadAfterBackground: const Duration(seconds: 60),
       dshWeb: true,
       phoneLayout: phoneLayout,
       leading: (size) => WebHandleButton(size: size),
