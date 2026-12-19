@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/network/lan_dsh_scanner.dart';
-import 'package:dsh_app/state/locale_state.dart';
 import 'package:dsh_app/state/web_connection_state.dart';
 import 'package:dsh_app/ui/settings/connect_computer_page.dart';
 import 'package:flutter/material.dart';
@@ -210,7 +209,7 @@ void main() {
 
   testWidgets('no private network shows the no-network message', (tester) async {
     final scanner = _FakeLanScanner(
-      outcome: const LanScanOutcome(candidates: [], networks: const []),
+      outcome: const LanScanOutcome(candidates: [], networks: []),
     );
     final connection = _SpyConnection();
     await _pumpPage(tester, page: ConnectComputerPage(scanner: scanner), connection: connection);

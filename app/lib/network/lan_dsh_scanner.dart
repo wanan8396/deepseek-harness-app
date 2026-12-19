@@ -52,8 +52,9 @@ class LanDshScanner {
     this.concurrency = 32,
     this.probeTimeout = const Duration(milliseconds: 900),
   })  : _readInterfaces = readInterfaces ?? _readSystemInterfaces,
-        _probe = probe ?? _defaultProbe,
-        ports = List.unmodifiable(ports ?? defaultPorts);
+        ports = List.unmodifiable(ports ?? defaultPorts) {
+    _probe = probe ?? _defaultProbe;
+  }
 
   static const List<int> defaultPorts = [3080, 3090];
 
@@ -62,7 +63,7 @@ class LanDshScanner {
   static Future<bool> probeDsh(Uri candidate) => _probeDsh(candidate);
 
   final LanInterfaceReader _readInterfaces;
-  final LanDshProbe _probe;
+  late final LanDshProbe _probe;
   final List<int> ports;
   final int concurrency;
   final Duration probeTimeout;
