@@ -25,7 +25,7 @@
   style.id = 'dsh-app-login-fit';
   style.textContent = [
     'html, body { min-height: 100% !important; height: 100% !important; overflow: hidden !important; overscroll-behavior: none !important; }',
-    'body.dsh-app-login .page { box-sizing: border-box !important; min-height: 0 !important; height: 100dvh !important; padding: 96px 16px max(16px, env(safe-area-inset-bottom)) !important; align-items: center !important; overflow: hidden !important; }',
+    'body.dsh-app-login .page { box-sizing: border-box !important; min-height: 0 !important; height: 100dvh !important; padding: calc(__DSH_LOGIN_TOP__px + 64px) 16px max(16px, env(safe-area-inset-bottom)) !important; align-items: flex-start !important; overflow: hidden !important; }',
     'body.dsh-app-login .methods { gap: 12px !important; }',
     'body.dsh-app-login .methods > * { padding: 16px !important; }',
     'body.dsh-app-login #auth-card, body.dsh-app-login #qr-pending { transform-origin: center center !important; will-change: transform; }',

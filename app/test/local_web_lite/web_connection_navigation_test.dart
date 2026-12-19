@@ -239,6 +239,9 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump();
       }
+      final loginScript = page.scripts.firstWhere((s) => s.contains('window.__dshAppLoginFit'));
+      expect(loginScript, contains('align-items: flex-start'));
+      expect(loginScript, isNot(contains('__DSH_LOGIN_TOP__')));
       expect(page.channels, contains('DshAppLogin'));
       expect(find.byKey(const ValueKey('web-login-back')), findsNothing);
       page.post('DshAppLogin', 'login');

@@ -1101,10 +1101,15 @@ class _WebViewPageState extends State<WebViewPage> {
   Future<void> _injectLoginLayout() async {
     final controller = _controller;
     try {
-      final script = await _source(
+      // The native back pill sits in the top safe area. The page's own login
+      // CSS centers its card vertically; align the fitted card below the pill
+      // so a short login form starts at the top instead of leaving a huge gap.
+      final topInset = MediaQuery.maybePaddingOf(context)?.top ?? 0;
+      final source = await _source(
         'login_layout',
         () => rootBundle.loadString('assets/web/dsh_web_login.js', cache: false),
       );
+      final script = source.replaceAll('__DSH_LOGIN_TOP__', topInset.toStringAsFixed(2));
       if (mounted && controller == _controller) await controller.runJavaScript(script);
     } catch (_) {
       // An error or non-DSH page has no login DOM; the next load retries.
