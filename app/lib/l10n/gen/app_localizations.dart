@@ -920,6 +920,66 @@ abstract class L10n {
   /// **'最近'**
   String get remoteDirectoryRecent;
 
+  /// No description provided for @remoteLanScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描局域网'**
+  String get remoteLanScan;
+
+  /// No description provided for @remoteLanScanning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在扫描局域网…'**
+  String get remoteLanScanning;
+
+  /// No description provided for @remoteLanScanFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网扫描失败，请手动输入地址。'**
+  String get remoteLanScanFailed;
+
+  /// No description provided for @remoteLanNoNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到可扫描的局域网，请连接 Wi-Fi 后手动输入地址。'**
+  String get remoteLanNoNetwork;
+
+  /// No description provided for @remoteLanEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'未发现局域网内的 DSH，请检查电脑的监听地址和端口。'**
+  String get remoteLanEmpty;
+
+  /// No description provided for @remoteLanFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {count} 个 DSH'**
+  String remoteLanFound(int count);
+
+  /// No description provided for @remoteLanHttpWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'只扫描 HTTP 的 3080/3090 端口；HTTPS 或自定义端口请手动输入。HTTP 登录凭据会明文传输，请只在可信局域网使用。'**
+  String get remoteLanHttpWarning;
+
+  /// No description provided for @remoteLanCandidateNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH 登录页（未自动验证身份）'**
+  String get remoteLanCandidateNote;
+
+  /// No description provided for @remoteLanHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑端运行：dsh web --no-open --host <电脑局域网IP>（默认端口 3080；主机名或代理需另配 --trusted-host/--public-url）'**
+  String get remoteLanHelp;
+
+  /// No description provided for @remoteLanAgents.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后在电脑网页的模型与推理等级菜单按会话开启「智能体团队协作」；成员在会话面板的「子智能体」分栏查看。手机壳只连接和显示，不调度代理。'**
+  String get remoteLanAgents;
+
   /// No description provided for @remotePairCameraFailed.
   ///
   /// In zh, this message translates to:

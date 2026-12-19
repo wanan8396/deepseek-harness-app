@@ -21,6 +21,14 @@ Run DeepSeek harness on the computer first. Its web service or remote-access plu
 
 The address must be reachable. `127.0.0.1` on the phone refers to the phone, not the computer; different networks may need computer-side access configuration. Follow actual HTTPS certificate or webpage errors rather than guessing success by changing protocols.
 
+## LAN discovery
+
+On the computer, bind the web service to one concrete LAN IPv4 address, for example `dsh --profile web --no-open --host 192.168.1.100` (the default port is 3080; add `--port` to change it). Do not use a wildcard address, and allow the phone to reach that port through the computer firewall.
+
+In Connect computer, tap Scan LAN. The phone checks only ports 3080 and 3090 on the current Wi-Fi /24 subnet for the official DSH login page. Results only list addresses; scanning does not sign in or connect automatically. Choosing a result still requires confirmation and the normal official login. Only HTTP on ports 3080 and 3090 is scanned; enter HTTPS or custom ports manually. HTTP login credentials travel in clear text, so use it only on a trusted LAN.
+
+From a signed-in computer webpage, Settings → Remote connection can copy a login link or create a QR code. The phone can also open a candidate address, request pairing on the official login page, and approve it on the computer. After connecting, enable Agent Teams per session in the computer webpage's model and reasoning menu; view members under Subagents in the session panel. The phone shell only connects and displays; it does not run or schedule subagents.
+
 ## Recent connections
 
 Recent computer addresses appear on the connection page and still require confirmation when selected. Displayed records omit login query parameters and fragments. Login-bearing URLs use the app's separate credential storage; do not share complete login links.

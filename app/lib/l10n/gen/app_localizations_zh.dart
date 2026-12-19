@@ -458,6 +458,38 @@ class L10nZh extends L10n {
   String get remoteDirectoryRecent => '最近';
 
   @override
+  String get remoteLanScan => '扫描局域网';
+
+  @override
+  String get remoteLanScanning => '正在扫描局域网…';
+
+  @override
+  String get remoteLanScanFailed => '局域网扫描失败，请手动输入地址。';
+
+  @override
+  String get remoteLanNoNetwork => '没有找到可扫描的局域网，请连接 Wi-Fi 后手动输入地址。';
+
+  @override
+  String get remoteLanEmpty => '未发现局域网内的 DSH，请检查电脑的监听地址和端口。';
+
+  @override
+  String remoteLanFound(int count) {
+    return '发现 $count 个 DSH';
+  }
+
+  @override
+  String get remoteLanHttpWarning => '只扫描 HTTP 的 3080/3090 端口；HTTPS 或自定义端口请手动输入。HTTP 登录凭据会明文传输，请只在可信局域网使用。';
+
+  @override
+  String get remoteLanCandidateNote => 'DSH 登录页（未自动验证身份）';
+
+  @override
+  String get remoteLanHelp => '电脑端运行：dsh web --no-open --host <电脑局域网IP>（默认端口 3080；主机名或代理需另配 --trusted-host/--public-url）';
+
+  @override
+  String get remoteLanAgents => '连接后在电脑网页的模型与推理等级菜单按会话开启「智能体团队协作」；成员在会话面板的「子智能体」分栏查看。手机壳只连接和显示，不调度代理。';
+
+  @override
   String get remotePairCameraFailed => '相机打不开。可以用「从相册识别」或「粘贴配对链接」';
 
   @override
