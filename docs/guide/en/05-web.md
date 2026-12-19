@@ -19,6 +19,8 @@ Run DeepSeek harness on the computer first. Its web service or remote-access plu
 3. Review the protocol, host and port in the connection preview. Confirm that this is the intended computer, then confirm connection. Reading a QR code does not automatically execute its contents.
 4. Complete any PIN, login or other verification inside the webpage. Shell confirmation does not mean web authentication has succeeded.
 
+The computer Host's login page is fitted to one screen; it can still scroll while a token is being entered. The back control at the top left returns to Connect computer, and system Back does the same.
+
 The address must be reachable. `127.0.0.1` on the phone refers to the phone, not the computer; different networks may need computer-side access configuration. Follow actual HTTPS certificate or webpage errors rather than guessing success by changing protocols.
 
 ## LAN discovery

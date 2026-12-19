@@ -9,6 +9,7 @@ import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/selection_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/web_connection_state.dart';
+import 'package:dsh_app/ui/settings/connect_computer_page.dart';
 import 'package:dsh_app/ui/web/web_view_platform.dart' as native;
 import 'package:dsh_app/ui/web/web_back.dart';
 import 'package:dsh_app/ui/web/web_handle.dart';
@@ -227,6 +228,37 @@ void main() {
       expect(page.loads, [_lan]);
       expect(page.reloads, 0);
       expect(find.byType(WebHome), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('computer login reports itself and offers a native back to the connection page', (tester) async {
+      final platform = await _computer(tester);
+      final page = platform.controller;
+      await _finish(tester, page);
+      for (var i = 0; i < 40 && !page.scripts.any((s) => s.contains('window.__dshAppLoginFit')); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(page.channels, contains('DshAppLogin'));
+      expect(find.byKey(const ValueKey('web-login-back')), findsNothing);
+      page.post('DshAppLogin', 'login');
+      await pumpFrames(tester, 2);
+      expect(find.byKey(const ValueKey('web-login-back')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('web-login-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectComputerPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('computer login system Back opens the connection page instead of exiting', (tester) async {
+      final platform = await _computer(tester);
+      final page = platform.controller;
+      await _finish(tester, page);
+      page.post('DshAppLogin', 'login');
+      await pumpFrames(tester, 2);
+      await tester.binding.handlePopRoute();
+      await pumpFrames(tester, 6);
+      expect(find.byType(ConnectComputerPage), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

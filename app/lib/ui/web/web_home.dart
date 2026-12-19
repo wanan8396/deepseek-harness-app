@@ -15,6 +15,7 @@ import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../state/web_connection_state.dart';
 import '../notify/chat_alert_host.dart';
+import '../settings/connect_computer_page.dart';
 import 'local_web_screen.dart';
 import 'web_handle.dart';
 import 'web_target.dart';
@@ -50,6 +51,15 @@ class _ComputerWebHome extends ConsumerStatefulWidget {
 class _ComputerWebHomeState extends ConsumerState<_ComputerWebHome> {
   final _link = DshWebLink();
 
+  void _openConnectionPage() {
+    if (!mounted) return;
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const ConnectComputerPage()),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +93,7 @@ class _ComputerWebHomeState extends ConsumerState<_ComputerWebHome> {
       leading: (size) => WebHandleButton(size: size),
       leadingAtBottom: true,
       root: true,
+      onLoginBack: _openConnectionPage,
       link: _link,
     );
   }

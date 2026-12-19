@@ -53,6 +53,7 @@ class WebViewPage extends StatefulWidget {
     this.leading,
     this.leadingAtBottom = false,
     this.root = false,
+    this.onLoginBack,
     this.link,
     this.onSession,
   });
@@ -110,6 +111,10 @@ class WebViewPage extends StatefulWidget {
   /// The page is the app's home (网页模式): back leaves the app once the page
   /// has nowhere to go back to, as on the native home ([WebBackDispatcher]).
   final bool root;
+
+  /// Computer pages showing the Host's anonymous login get a native back
+  /// control and system-back route instead of exiting the app.
+  final VoidCallback? onLoginBack;
 
   /// Lets the caller act on the live page (open a target, fill the composer).
   final DshWebLink? link;
@@ -755,6 +760,7 @@ class _WebViewPageState extends State<WebViewPage> {
     _appliedInsets = null;
     _sidebarOpen = false;
     _modalOpen = false;
+    _loginPage = false;
     unawaited(_setUp(controller));
   }
 
@@ -779,6 +785,7 @@ class _WebViewPageState extends State<WebViewPage> {
                 _loadingCoverVisible = true;
                 _error = null;
                 _modalOpen = false;
+                _loginPage = false;
               });
             },
             onPageFinished: (_) {
@@ -791,6 +798,7 @@ class _WebViewPageState extends State<WebViewPage> {
               if (widget.dshWeb) unawaited(_injectBackBridge());
               if (widget.dshWeb) unawaited(_injectOpenBridge());
               if (widget.dshWeb) unawaited(_injectSidebarBridge());
+              if (widget.computerWeb) unawaited(_injectLoginLayout());
               if (widget._watchModal) {
                 unawaited(_injectModalBridge());
                 unawaited(_injectAppearanceBridge());
@@ -838,6 +846,7 @@ class _WebViewPageState extends State<WebViewPage> {
         // Whether DSH Web's own sidebar drawer covers the page (the seat
         // marker steps aside while it does).
         if (widget.dshWeb) controller.addJavaScriptChannel('DshAppSidebar', onMessageReceived: _onSidebar),
+        if (widget.computerWeb) controller.addJavaScriptChannel('DshAppLogin', onMessageReceived: _onLoginState),
         if (_guestReadable)
           controller.addJavaScriptChannel(
             'DshAppSessionDelete',
@@ -1087,6 +1096,26 @@ class _WebViewPageState extends State<WebViewPage> {
     }
   }
 
+  /// The computer Host's anonymous login page reports itself so the app can
+  /// provide a native way back; it also fits the page to one screen.
+  Future<void> _injectLoginLayout() async {
+    final controller = _controller;
+    try {
+      final script = await _source(
+        'login_layout',
+        () => rootBundle.loadString('assets/web/dsh_web_login.js', cache: false),
+      );
+      if (mounted && controller == _controller) await controller.runJavaScript(script);
+    } catch (_) {
+      // An error or non-DSH page has no login DOM; the next load retries.
+    }
+  }
+
+  void _onLoginState(JavaScriptMessage message) {
+    final login = message.message == 'login';
+    if (mounted && login != _loginPage) setState(() => _loginPage = login);
+  }
+
   /// Forces one fresh sidebar report (`assets/web/dsh_web_sidebar.js`). A
   /// missed change used to leave the whale up over an open drawer: the bridge
   /// reports changes, this is the re-check after a load, a resume or a toggle.
@@ -1109,6 +1138,7 @@ class _WebViewPageState extends State<WebViewPage> {
   /// A visible webpage dialog owns the entire touch surface in Lite. Keep the
   /// page's insets unchanged while native controls step aside.
   bool _modalOpen = false;
+  bool _loginPage = false;
 
   Future<String> _modalBridge() =>
       _source('modal', () => rootBundle.loadString('assets/web/dsh_web_modal.js', cache: false));
@@ -1388,12 +1418,25 @@ class _WebViewPageState extends State<WebViewPage> {
     isActive: () => mounted,
   );
 
-  Future<void> _back() => _backs.press();
+  Future<void> _back() async {
+    // The Host's anonymous login page has no app-level in-page back target.
+    // Leave it through the connection chooser instead of treating the
+    // root computer WebView as a place where Back exits the app.
+    if (_loginPage && widget.onLoginBack != null) {
+      widget.onLoginBack!();
+      return;
+    }
+    await _backs.press();
+  }
 
   /// Off the page, or (as the app's home) out of the app.
   Future<void> _leave() async {
     if (!mounted) return;
     if (widget.root) {
+      if (_loginPage && widget.onLoginBack != null) {
+        widget.onLoginBack!();
+        return;
+      }
       await SystemNavigator.pop();
     } else {
       Navigator.of(context).pop();
@@ -1552,6 +1595,31 @@ class _WebViewPageState extends State<WebViewPage> {
                       onSidebar: _loading || _error != null || _gone ? null : _toggleSidebar,
                     ),
                     background: bg,
+                  ),
+                ),
+              if (widget.computerWeb &&
+                  _loginPage &&
+                  !_loading &&
+                  _error == null &&
+                  widget.onLoginBack != null)
+                Positioned(
+                  left: padding.left + 12,
+                  top: padding.top + 6,
+                  child: GlassSurface(
+                    tier: GlassTier.chrome,
+                    stadium: true,
+                    child: TextButton.icon(
+                      key: const ValueKey('web-login-back'),
+                      onPressed: widget.onLoginBack,
+                      icon: const Icon(AppIcons.back, size: 18),
+                      label: Text(context.l10n.commonBack),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurface,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: const Size(0, 36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
                   ),
                 ),
             ],
