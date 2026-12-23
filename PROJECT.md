@@ -8,9 +8,9 @@ DeepSeek harness 是面向 Android 的 DSH 网页手机壳。Flutter 负责启�
 
 - 应用名：DeepSeek harness。
 - Android 包名：`app.dsh`。
-- 当前源码目标：未修改的官方 `@deepseek-ai/dsh@0.3.0-rc.4` 预览版，Node `24.22.3`；并非 npm `latest` 稳定渠道。
+- 当前源码目标：未修改的官方 `@deepseek-ai/dsh@0.4.0-alpha.1` 预览版，Node `24.22.3`；并非 npm `latest` 稳定渠道。
 - 当前产品只有这一个 Android 手机壳构建。
-- 本次升级基线为 `0.2.3-alpha.4`、构建号 `12090218`、ARM64；其真机结果不代替本次安装验收。新版实际验证见 [升级记录](docs/maintenance/official-0.3.0-rc.4-upgrade.md)。
+- 本次升级基线为 `0.2.3-alpha.4`、构建号 `12090218`、ARM64；其真机结果不代替本次安装验收。新版实际验证见 [升级记录](docs/maintenance/official-0.4.0-alpha.1-upgrade.md)。
 - 本包保留配置只读查看及手机私有依赖目录，修复安装日志弹层短日志贴底导致的顶部留白；日志布局已通过真实widget回归，安装完成后的手机同入口未强制重现。
 - 第三方插件不随 APK 打包；历史版本的验证结果不代表新运行时兼容。
 - 当前源码仓库：`wanan8396/deepseek-harness-app`。源码提交不等于发布或安装 APK。
@@ -51,7 +51,7 @@ DeepSeek harness 是面向 Android 的 DSH 网页手机壳。Flutter 负责启�
 | `app/android/app/src/main/kotlin/app/dsh/runtime/` | 运行时安装、启动和指南同步 |
 | `app/android/app/src/main/kotlin/app/dsh/rootruntime/` | Root启动实现 |
 | `runtime/build-official-runtime.py` | 官方运行时组装 |
-| `runtime/locks/dsh-0.3.0-rc.4/` | 官方版本与依赖锁 |
+| `runtime/locks/dsh-0.4.0-alpha.1/` | 官方版本与依赖锁 |
 | `tooling/build-local-web-apk.ps1` | Windows手机壳构建入口 |
 | `tooling/build-local-web-apk.sh` | Linux手机壳构建入口 |
 

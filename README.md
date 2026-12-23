@@ -11,7 +11,7 @@
 
 ## 当前源码状态
 
-当前源码适配官方候选版 `@deepseek-ai/dsh@0.3.0-rc.4`，配套 Node `24.22.3`；npm `latest` 指向 `0.3.0-rc.3`，本仓库显式锁定 next 渠道的 `0.3.0-rc.4`，不将预览版称为稳定版。保留 Root 会话删除修复、配置只读查看、手机依赖目录、原主题与启动 GIF。精确依赖锁、运行时来源、实际测试与未验证范围见[升级记录](docs/maintenance/official-0.3.0-rc.4-upgrade.md)；旧版真机结果不作为新版安装验收。实际功能与源码入口见 [PROJECT.md](PROJECT.md)。
+当前源码适配官方候选版 `@deepseek-ai/dsh@0.4.0-alpha.1`，配套 Node `24.22.3`；npm `latest` 指向 `0.3.0-rc.3`，本仓库显式锁定 next 渠道的 `0.4.0-alpha.1`，不将预览版称为稳定版。保留 Root 会话删除修复、配置只读查看、手机依赖目录、原主题与启动 GIF。精确依赖锁、运行时来源、实际测试与未验证范围见[升级记录](docs/maintenance/official-0.4.0-alpha.1-upgrade.md)；旧版真机结果不作为新版安装验收。实际功能与源码入口见 [PROJECT.md](PROJECT.md)。
 
 ## 下载与安装
 

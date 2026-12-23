@@ -14,7 +14,7 @@ SPEC.loader.exec_module(builder)
 
 class OfficialRuntimeBuilderTest(unittest.TestCase):
     def test_current_release_and_node_are_pinned(self):
-        self.assertEqual("0.3.0-rc.4", builder.OFFICIAL_VERSION)
+        self.assertEqual("0.4.0-alpha.1", builder.OFFICIAL_VERSION)
         self.assertEqual("24.22.3", builder.NODE_VERSION)
 
     def test_official_seed_launch_is_accepted_without_patch_flag(self):
