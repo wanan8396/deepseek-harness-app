@@ -39,5 +39,5 @@
 
 - Flutter `flutter test`/`flutter analyze` and Android JVM tests were not run locally (no Flutter SDK in this environment); CI runs them on push.
 - Workspace storage domain v3 is a one-way migration for user profiles: a profile written by 0.4.0-alpha.1 cannot be read by rc4-and-earlier engines. Local profile backup/restore flows should be re-tested on a real device.
-- `dsh-infinite-gen-n` host-patch anchors and third-party plugin peer ranges were not re-validated against the 0.4.0-alpha.1 host; re-apply and review before relying on them.
+- Third-party plugins: in the same round, `dsh-infinite-gen-n` 2.9.1 had its host-patch anchors re-anchored to 0.4.0-alpha.1 (`82e8ea4`) and `dsh-workbuddy-oauth` dropped its DSH peer version pins (`6514bcb`). Both were checked on an isolated official 0.4.0-alpha.1 host (boot, plugin routes, `armor`/`armor-n2` presets, host-patch apply/revert); real-device behavior still depends on reinstalling the updated plugin packages.
 - Device acceptance (real APK install, Root/PRoot startup, web login) is verified only after the new runtime is assembled and installed; this commit ships no binaries.
