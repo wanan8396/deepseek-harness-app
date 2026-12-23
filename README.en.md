@@ -11,7 +11,7 @@ Run DeepSeek Harness on an Android phone or open the DSH webpage already running
 
 ## Current source status
 
-The current source targets the official release candidate `@deepseek-ai/dsh@0.4.0-alpha.1` with Node `24.22.3`. npm `latest` points to `0.3.0-rc.3`: this repository pins this exact next-channel build, not a stable release. Root-owned session deletion, the read-only configuration viewer, private dependency layout, original theme and startup GIF are retained. See the [upgrade record](docs/maintenance/official-0.4.0-alpha.1-upgrade.md) for exact locks, runtime provenance, actual checks and unverified areas; previous device results do not establish acceptance of this version. See [PROJECT.md](PROJECT.md) for actual functionality and source entry points.
+The current source targets the official preview `@deepseek-ai/dsh@0.4.0-alpha.1` with Node `24.22.3`. npm `latest` is `0.3.0-rc.4` and `next` is `0.3.0-rc.5`: this repository pins this exact alpha-channel build, not a stable release. Root-owned session deletion, the read-only configuration viewer, private dependency layout, original theme and startup GIF are retained. See the [upgrade record](docs/maintenance/official-0.4.0-alpha.1-upgrade.md) for exact locks, runtime provenance, actual checks and unverified areas; previous device results do not establish acceptance of this version. See [PROJECT.md](PROJECT.md) for actual functionality and source entry points.
 
 ## Download and install
 
