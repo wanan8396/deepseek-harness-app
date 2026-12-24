@@ -88,6 +88,7 @@ object LaunchStart {
                 if (!shouldStartLite(false, phase)) { decided = phase in setOf("starting", "running"); return }
                 decided = runCatching {
                     controller.start(phoneStorage = prefs.getBoolean(K_PHONE_STORAGE, false))
+                    WebViewWarmup.request(app)
                 }.isSuccess
             }
             val sink = RuntimeController.EventSink { event -> if (event["type"] == "status") attempt() }

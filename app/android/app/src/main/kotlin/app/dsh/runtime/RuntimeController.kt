@@ -5,6 +5,7 @@ import app.dsh.i18n.AppStrings
 import app.dsh.R
 import android.content.Context
 import app.dsh.performance.PerformancePolicy
+import app.dsh.performance.PerformanceRules
 import android.content.Intent
 import android.net.LinkProperties
 import android.os.Build
@@ -369,7 +370,10 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                     check(manifest.launchArgv.count { it == "{GUEST_ENV}" } == 1) { "dependency_guest_environment_template" }
                     val defaultPath = manifest.launchArgv.lastOrNull { it.startsWith("PATH=") }?.substringAfter('=')
                         ?: throw IllegalStateException("dependency_guest_path_template")
-                    val dependencyEnv = GuestDependencies.environment(env, defaultPath)
+                    val dependencyEnv = GuestDependencies.localWebEnvironment(
+                        env, defaultPath, safe, File(installer.rootfs, GuestDependencies.ROOT.removePrefix("/")),
+                        PerformanceRules.manifestEnvironment(manifest.launchArgv, manifest.launchEnv),
+                    )
                     env.clear()
                     env.putAll(dependencyEnv)
                 }

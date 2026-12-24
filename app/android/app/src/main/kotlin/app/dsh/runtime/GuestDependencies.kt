@@ -65,6 +65,28 @@ object GuestDependencies {
         return dependencyRoot.toFile()
     }
 
+    /** Launch hints only for a normal local Web engine, never the recovery profile.
+     *  The shell does not contact a provider or handle model/credential data. */
+    fun localWebEnvironment(
+        base: Map<String, String>, defaultPath: String, safe: Boolean,
+        dependencies: File, manifestDefaults: Map<String, String>,
+    ): Map<String, String> {
+        val result = LinkedHashMap(environment(base, defaultPath))
+        if (safe) return result
+        if ("DSH_APP_PREWARM_MODELS" !in manifestDefaults) result.putIfAbsent("DSH_APP_PREWARM_MODELS", "1")
+        // prepare() validated the dependency root. Cache errors must never prevent startup.
+        val cacheKeys = listOf("NODE_COMPILE_CACHE", "NODE_DISABLE_COMPILE_CACHE")
+        if (cacheKeys.none { it in result || it in manifestDefaults }) {
+            val cache = dependencies.toPath().resolve("cache")
+            val available = runCatching {
+                checkedDirectory(cache, create = false)
+                checkedDirectory(cache.resolve("node-compile"), create = true)
+            }.isSuccess
+            if (available) result["NODE_COMPILE_CACHE"] = "$ROOT/cache/node-compile"
+        }
+        return result
+    }
+
     /** Return only a guest environment overlay; never mutate the caller's host/PRoot environment. */
     fun environment(base: Map<String, String>, defaultPath: String): Map<String, String> {
         val result = LinkedHashMap<String, String>()

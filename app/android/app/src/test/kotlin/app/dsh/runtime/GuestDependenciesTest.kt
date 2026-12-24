@@ -228,6 +228,25 @@ class GuestDependenciesTest {
         }
     }
 
+    @Test fun localWebStartupHintsAreOptionalAndNotAddedToRecovery() {
+        val root = GuestDependencies.prepare(temp.newFolder("engine"))
+        fun launch(safe: Boolean = false, base: Map<String, String> = emptyMap(), defaults: Map<String, String> = emptyMap()) =
+            GuestDependencies.localWebEnvironment(base, "/bin", safe, root, defaults)
+        val recovery = launch(safe = true)
+        assertFalse(recovery.containsKey("DSH_APP_PREWARM_MODELS"))
+        assertFalse(recovery.containsKey("NODE_COMPILE_CACHE"))
+        assertFalse(launch(defaults = mapOf("NODE_DISABLE_COMPILE_CACHE" to "1")).containsKey("NODE_COMPILE_CACHE"))
+        assertEquals("0", launch(base = mapOf("DSH_APP_PREWARM_MODELS" to "0"))["DSH_APP_PREWARM_MODELS"])
+        assertEquals("/root/.local/share/deepseek-harness/dependencies/cache/node-compile", launch()["NODE_COMPILE_CACHE"])
+        assertEquals("1", launch()["DSH_APP_PREWARM_MODELS"])
+        assertTrue(File(root, "cache/node-compile").isDirectory)
+        val blocked = GuestDependencies.prepare(temp.newFolder("blocked"))
+        seed(blocked, "cache/node-compile")
+        val fallback = GuestDependencies.localWebEnvironment(emptyMap(), "/bin", false, blocked, emptyMap())
+        assertFalse(fallback.containsKey("NODE_COMPILE_CACHE"))
+        assertEquals("keep\n", File(blocked, "cache/node-compile").readText())
+    }
+
     @Test fun environmentHasExactContractPathsWithoutAddingSystemOverrideVariables() {
         val env = GuestDependencies.environment(emptyMap(), "/opt/node/bin:/usr/local/bin:/usr/bin:/bin")
         assertEquals("/root/.local/share/deepseek-harness/dependencies", env["DSH_DEPENDENCY_ROOT"])
