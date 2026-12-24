@@ -55,7 +55,10 @@ internal class RootRuntimeAccess(
     }
 
     fun recoverBeforeGuestWrites(rootfs: File, timing: ((String, Long) -> Unit)? = null) {
-        if (Files.exists(marker.toPath(), NOFOLLOW_LINKS) && prepareLaunch(rootfs, timing) == null) throw IOException("root_cleanup_blocked")
+        if (!Files.notExists(marker.toPath(), NOFOLLOW_LINKS)) {
+            prepareLaunch(rootfs, timing)
+            if (!Files.notExists(marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
+        }
     }
 
     fun fallback(reason: String) = synchronized(guard) {
@@ -69,7 +72,7 @@ internal class RootRuntimeAccess(
         synchronized(guard) {
             if (mode == "root" || mode == "proot") return null
             if (launchPrepared) {
-                if (launchCandidate == null && Files.exists(marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
+                if (launchCandidate == null && !Files.notExists(marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
                 return launchCandidate
             }
             launchPrepared = true
@@ -87,12 +90,18 @@ internal class RootRuntimeAccess(
             val response = child.probe(true, RootRuntimeProtocol.REQUEST_MS)
             if (!RootRuntimeProtocol.accepted(response)) throw IOException(response.optString("error", "root_denied"))
             val bootId = RootBootIdentity.valid(response.getString("bootId"))
-            if (Files.exists(marker.toPath(), NOFOLLOW_LINKS)) {
+            if (!Files.notExists(marker.toPath(), NOFOLLOW_LINKS)) {
                 report("probe", java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                RootCleanupGate.prepare(marker)
+                // A legacy or malformed marker must reach the supervisor, which validates it under the lock.
+                val cleanupId = runCatching { RootCleanupGate.read(marker)?.optString("cleanupId", "") ?: "" }.getOrDefault("")
                 val recovery = child.recover(RootLaunchPlan(rootfs.canonicalPath, appUid(), appUid(), marker.absolutePath,
-                    listOf("/usr/bin/env", "-i", "/bin/true"), "/"))
+                    listOf("/usr/bin/env", "-i", "/bin/true"), "/", cleanupId))
+                check(Files.notExists(marker.toPath(), NOFOLLOW_LINKS)) { "root_cleanup_blocked" }
+                report(if (recovery.optBoolean("reused")) "reused exit cleanup" else "cleanup lock", recovery.optLong("waitMs", -1L))
                 report("namespace retirement", recovery.optLong("retireMs", -1L))
-                report("ownership repair", recovery.optLong("repairMs", -1L))
+                val method = when (recovery.optString("scanner")) { "native" -> " (native)"; "kotlin" -> " (kotlin)"; else -> "" }
+                report("ownership repair$method", recovery.optLong("repairMs", -1L))
             }
             synchronized(guard) {
                 if (ticket != generation) throw IOException("root_cancelled")
@@ -104,7 +113,7 @@ internal class RootRuntimeAccess(
             synchronized(guard) {
                 if (ticket == generation) { pending = null; session = null; verified = false; state = "unavailable"; error = stable(failure); choose(false) }
             }
-            if (Files.exists(marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
+            if (!Files.notExists(marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
             return null
         }
     }
@@ -128,7 +137,7 @@ internal class RootRuntimeAccess(
             catch (failure: Exception) {
                 pipe.close()
                 synchronized(owner.guard) { if (owner.session === pipe) { owner.session = null; owner.verified = false; owner.state = "unavailable"; owner.error = stable(failure); owner.choose(false) } }
-                if (Files.exists(owner.marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
+                if (!Files.notExists(owner.marker.toPath(), NOFOLLOW_LINKS)) throw IOException("root_cleanup_blocked")
                 null
             }
         }
@@ -141,9 +150,11 @@ internal class RootRuntimeAccess(
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
         try {
             val value = JSONObject().put("v", 1).put("rootfs", plan.rootfs).put("appUid", plan.appUid).put("appGid", plan.appGid)
-                .put("bootId", bootId)
+                .put("bootId", bootId).put("cleanupId", plan.cleanupId)
             java.io.FileOutputStream(temporary.toFile()).use { it.write(value.toString().toByteArray()); it.fd.sync() }
-            Files.move(temporary, marker.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            RootCleanupGate.publish(marker) {
+                Files.move(temporary, marker.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            }
         } finally { Files.deleteIfExists(temporary) }
     }
     companion object {

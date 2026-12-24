@@ -68,6 +68,11 @@ jobs:
         run: |
           python3 app/tool/l10n_merge.py --check
           python3 app/tool/guide_sync.py --check
+      - name: Native ownership repair on an isolated tree
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Iapp/android/app/src/main/cpp \
+            app/android/app/src/test/cpp/root_repair_test.cpp -o "$RUNNER_TEMP/repair-test"
+          "$RUNNER_TEMP/repair-test" "$(mktemp -d "$RUNNER_TEMP/fixture.XXXXXXXX")"
       - name: Stage the pinned official preview for bridge contract tests
         run: |
           version=$(python3 runtime/build-official-runtime.py --version)
@@ -174,6 +179,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - *flutter
+      - &cmake
+        name: Prepare CMake for the shell (AGP selects Flutter's NDK)
+        run: |
+          if [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'cmake;3.22.1'
+          fi
       - name: Flutter plugins and local.properties
         working-directory: app
         run: |
@@ -200,6 +211,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - *flutter
+      - *cmake
       - name: Resolve locked dependencies
         working-directory: app
         run: flutter pub get --enforce-lockfile
@@ -225,6 +237,8 @@ jobs:
           (cd app && flutter build apk --release --flavor arm64 --target-platform android-arm64 --build-name "$version" --build-number "$code" --dart-define="DSH_APP_VERSION=$version+$code")
           mkdir -p dist
           cp app/build/app/outputs/flutter-apk/app-arm64-release.apk dist/deepseek-harness-arm64-shell-NOT-INSTALLABLE.apk
+          unzip -p dist/deepseek-harness-arm64-shell-NOT-INSTALLABLE.apk lib/arm64-v8a/libdsh_repair.so > "$RUNNER_TEMP/repair.so"
+          readelf --dyn-syms --wide "$RUNNER_TEMP/repair.so" | grep -F 'Java_app_dsh_rootruntime_NativeRootRepair_repairTree'
           printf 'source=%s\nversion=%s\nversionCode=%s\nruntime=missing\nsigning=temporary-ci-debug\n' "$GITHUB_SHA" "$version" "$code" > dist/build-info.txt
       - name: Upload intermediate shell
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

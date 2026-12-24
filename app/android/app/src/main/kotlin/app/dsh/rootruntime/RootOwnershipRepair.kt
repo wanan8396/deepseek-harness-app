@@ -5,12 +5,12 @@ import android.system.OsConstants
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
 
 /** Runs only outside the retired mount/PID namespace. No recursive chown command or symlink walk. */
 internal object RootOwnershipRepair {
-    fun repair(rootfs: File, uid: Int, gid: Int) {
+    fun repair(rootfs: File, uid: Int, gid: Int): Boolean {
         require(uid >= 10000 && gid >= 10000)
+        if (NativeRootRepair.tryRepair(rootfs, uid, gid)) return true
         RootRepairTree.repair(rootfs.toPath(), uid, stat = { path ->
             val stat = Os.lstat(path.toString())
             RootRepairTree.Entry(stat.st_dev, stat.st_ino, stat.st_uid, stat.st_nlink, stat.st_mode,
@@ -20,6 +20,7 @@ internal object RootOwnershipRepair {
             // chown clears set-id bits; restore the previous mode without following symlinks.
             if (!entry.symlink) Os.chmod(path.toString(), entry.mode and 0xfff)
         })
+        return false
     }
 
     private fun writeMarker(plan: RootLaunchPlan, value: org.json.JSONObject) {
@@ -41,9 +42,12 @@ internal object RootOwnershipRepair {
         check(File("/proc/$pid/stat").readText().substringAfterLast(") ").split(' ')[19] == identity.getString("started"))
         val pin = Os.open("/proc/$pid/ns/mnt", OsConstants.O_RDONLY or OsConstants.O_CLOEXEC, 0)
         try {
+            val pending = RootCleanupGate.read(File(plan.marker)) ?: throw IOException("root_cleanup_marker")
+            check(RootCleanupGate.matches(pending, plan) && !pending.has("hostPid") && !pending.has("namespaceRetired"))
             val value = org.json.JSONObject().put("v", 1).put("rootfs", plan.rootfs).put("appUid", plan.appUid).put("appGid", plan.appGid)
                 .put("bootId", RootBootIdentity.valid(File("/proc/sys/kernel/random/boot_id").readText()))
                 .put("hostPid", pid).put("started", identity.getString("started")).put("namespace", namespace)
+                .put("cleanupId", plan.cleanupId)
             writeMarker(plan, value)
             return pin
         } catch (error: Exception) { Os.close(pin); throw error }
@@ -83,20 +87,14 @@ internal object RootOwnershipRepair {
     }
 
     fun markNamespaceRetired(plan: RootLaunchPlan) {
-        val marker = File(plan.marker)
-        if (!marker.isFile || Files.isSymbolicLink(marker.toPath())) return
-        val value = org.json.JSONObject(marker.readText())
-        check(value.getString("rootfs") == plan.rootfs)
+        val value = RootCleanupGate.read(File(plan.marker)) ?: throw IOException("root_cleanup_marker")
+        check(RootCleanupGate.matches(value, plan))
         writeMarker(plan, value.put("namespaceRetired", true))
     }
 
     fun retireRecordedNamespace(plan: RootLaunchPlan, pinned: java.io.FileDescriptor? = null) {
-        val marker = File(plan.marker)
-        if (!marker.exists()) return
-        check(!Files.isSymbolicLink(marker.toPath()) && marker.length() <= 16 * 1024)
-        val value = org.json.JSONObject(marker.readText())
-        check(value.getInt("v") == 1 && value.getString("rootfs") == plan.rootfs &&
-            value.getInt("appUid") == plan.appUid && value.getInt("appGid") == plan.appGid)
+        val value = RootCleanupGate.read(File(plan.marker)) ?: throw IOException("root_cleanup_marker")
+        check(RootCleanupGate.matches(value, plan))
         if (value.optBoolean("namespaceRetired") || !value.has("hostPid")) return
         val recordedBoot = if (value.has("bootId")) value.getString("bootId") else null
         val currentBoot = File("/proc/sys/kernel/random/boot_id").readText()
@@ -124,10 +122,14 @@ internal object RootOwnershipRepair {
         } finally { if (pinned == null) Os.close(pin) }
     }
 
-    fun finish(plan: RootLaunchPlan) {
-        repair(File(plan.rootfs), plan.appUid, plan.appGid)
+    fun finish(plan: RootLaunchPlan): Boolean {
         val marker = File(plan.marker)
-        if (Files.isSymbolicLink(marker.toPath())) throw IOException("root_cleanup_marker")
+        val before = RootCleanupGate.read(marker) ?: throw IOException("root_cleanup_marker")
+        if (!RootCleanupGate.matches(before, plan)) throw IOException("root_cleanup_changed")
+        val native = repair(File(plan.rootfs), plan.appUid, plan.appGid)
+        val after = RootCleanupGate.read(marker) ?: throw IOException("root_cleanup_marker")
+        if (!RootCleanupGate.matches(after, plan)) throw IOException("root_cleanup_changed")
         Files.deleteIfExists(marker.toPath())
+        return native
     }
 }

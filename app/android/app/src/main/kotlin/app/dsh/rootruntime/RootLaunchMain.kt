@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.nio.channels.FileChannel
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -62,13 +63,24 @@ object RootLaunchMain {
                         try {
                             val plan = RootLaunchPlan.parse(request)
                             val started = System.nanoTime()
-                            RootOwnershipRepair.retireRecordedNamespace(plan)
-                            val retired = System.nanoTime()
-                            RootOwnershipRepair.finish(plan)
-                            val finished = System.nanoTime()
+                            var retireMs = 0L
+                            var repairMs = 0L
+                            var scanner = "none"
+                            val executed = RootCleanupGate.recover(plan) {
+                                val retired = System.nanoTime()
+                                RootOwnershipRepair.retireRecordedNamespace(plan)
+                                val repaired = System.nanoTime()
+                                scanner = if (RootOwnershipRepair.finish(plan)) "native" else "kotlin"
+                                retireMs = TimeUnit.NANOSECONDS.toMillis(repaired - retired)
+                                repairMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - repaired)
+                            }
+                            val totalMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
                             reply(true) {
-                                put("retireMs", TimeUnit.NANOSECONDS.toMillis(retired - started))
-                                put("repairMs", TimeUnit.NANOSECONDS.toMillis(finished - retired))
+                                put("reused", !executed)
+                                put("waitMs", (totalMs - retireMs - repairMs).coerceAtLeast(0L))
+                                put("retireMs", retireMs)
+                                put("repairMs", repairMs)
+                                put("scanner", scanner)
                             }
                         } catch (_: Exception) { reply(false, "root_cleanup_blocked") }
                     }
@@ -92,11 +104,13 @@ object RootLaunchMain {
                         worker = thread(name = "dsh-root-runtime", isDaemon = false) {
                             var namespace: java.lang.Process? = null
                             var namespacePin: java.io.FileDescriptor? = null
+                            var lease: FileChannel? = null
                             var started = false
                             var code = 125
                             var failure: String? = null
                             val pumps = ArrayList<Thread>()
                             try {
+                                lease = RootCleanupGate.claim(plan)
                                 val owned = RootTools.namespace("run")
                                 namespace = owned
                                 synchronized(guard) {
@@ -136,12 +150,13 @@ object RootLaunchMain {
                                     }
                                 }
                                 pumps.forEach { runCatching { it.join(2000) } }
-                                val clean = runCatching {
+                                val clean = lease != null && runCatching {
                                     RootOwnershipRepair.retireRecordedNamespace(plan, namespacePin)
                                     RootOwnershipRepair.finish(plan)
                                 }.isSuccess
                                 namespacePin?.let { runCatching { Os.close(it) } }
                                 if (!clean) failure = "root_cleanup_blocked"
+                                runCatching { lease?.close() }
                                 synchronized(guard) { child = null }
                                 runCatching {
                                     if (started) send(JSONObject().put("event", "exit").put("code", if (clean) code else RootRuntimeProtocol.CLEANUP_EXIT)

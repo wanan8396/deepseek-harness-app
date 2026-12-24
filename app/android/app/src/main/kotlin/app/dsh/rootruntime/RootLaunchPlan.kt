@@ -26,9 +26,10 @@ internal data class RootLaunchPlan(
     val marker: String,
     val argv: List<String>,
     val cwd: String,
+    val cleanupId: String = "", // Empty only for recovery of pre-lease markers.
 ) {
     fun json(): JSONObject = JSONObject().put("rootfs", rootfs).put("appUid", appUid).put("appGid", appGid)
-        .put("marker", marker).put("argv", JSONArray(argv)).put("cwd", cwd)
+        .put("marker", marker).put("argv", JSONArray(argv)).put("cwd", cwd).put("cleanupId", cleanupId)
     companion object {
         fun fromProot(rootfs: File, uid: Int, gid: Int, marker: File, composed: List<String>): RootLaunchPlan {
             val at = composed.indexOf("/usr/bin/env")
@@ -53,7 +54,7 @@ internal data class RootLaunchPlan(
                 guest[atPath] = "PATH=" + (guest[atPath].removePrefix("PATH=").split(':') +
                     listOf("/system/bin", "/system/xbin", "/vendor/bin")).distinct().joinToString(":")
             }
-            return RootLaunchPlan(rootfs.canonicalPath, uid, gid, marker.absolutePath, guest, cwd)
+            return RootLaunchPlan(rootfs.canonicalPath, uid, gid, marker.absolutePath, guest, cwd, java.util.UUID.randomUUID().toString())
         }
         fun parse(value: JSONObject): RootLaunchPlan {
             val root = value.getString("rootfs")
@@ -65,7 +66,7 @@ internal data class RootLaunchPlan(
             require(root.startsWith('/') && marker.startsWith('/') && uid >= 10000 && gid >= 10000)
             require(argv.firstOrNull() == "/usr/bin/env" && argv.getOrNull(1) == "-i" && cwd.startsWith('/'))
             require((listOf(root, marker, cwd) + argv).none { '\u0000' in it })
-            return RootLaunchPlan(root, uid, gid, marker, argv, cwd)
+            return RootLaunchPlan(root, uid, gid, marker, argv, cwd, value.optString("cleanupId", ""))
         }
     }
 }

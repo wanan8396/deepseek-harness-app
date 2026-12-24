@@ -46,7 +46,16 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    // The supervisor's scanner belongs to the shell, not the pinned guest payload.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     defaultConfig {
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         applicationId = "app.dsh"
         manifestPlaceholders["appLabel"] = appLabel
         buildConfigField("String", "APP_NAME", "\"$appLabel\"")

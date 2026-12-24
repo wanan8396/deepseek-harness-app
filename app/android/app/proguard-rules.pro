@@ -3,3 +3,4 @@
 # Root app_process entry points are loaded outside R8's call graph.
 -keep class app.dsh.rootruntime.RootLaunchMain { *; }
 -keep class app.dsh.rootruntime.RootNamespaceMain { *; }
+-keep class app.dsh.rootruntime.NativeRootRepair { *; }

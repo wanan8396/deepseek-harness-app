@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(dsh_repair LANGUAGES CXX)
+add_library(dsh_repair SHARED root_repair.cpp)
+target_compile_features(dsh_repair PRIVATE cxx_std_17)
+target_compile_options(dsh_repair PRIVATE -Wall -Wextra -Werror -fvisibility=hidden -fexceptions)
+target_link_options(dsh_repair PRIVATE -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL)
