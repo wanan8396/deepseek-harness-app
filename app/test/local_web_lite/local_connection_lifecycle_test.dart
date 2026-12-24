@@ -29,14 +29,30 @@ class _Runtime extends LocalRuntimeController {
 }
 
 class _Client extends DshClient {
-  _Client() : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
+  _Client({DshMux? mux}) : _overrideMux = mux, super(DshConnection(Uri.parse('http://127.0.0.1:9')));
+  final DshMux? _overrideMux;
   final _mux = ReadyMux();
   @override
-  DshMux get mux => _mux;
+  DshMux get mux => _overrideMux ?? _mux;
   int closes = 0;
   @override
   Future<void> close() async {
     closes++;
+    await super.close();
+  }
+}
+
+class _StateMux extends ReadyMux {
+  final _events = StreamController<DshConnectionState>.broadcast();
+
+  @override
+  Stream<DshConnectionState> get states => _events.stream;
+
+  void emit(DshConnectionState state) => _events.add(state);
+
+  @override
+  Future<void> close() async {
+    await _events.close();
     await super.close();
   }
 }
@@ -159,5 +175,37 @@ void main() {
     c.dispose();
     await settle();
     expect(clients.map((client) => client.closes), [1, 1]);
+  });
+
+  test('an unauthorized mux rebuilds the local client so the token can be exchanged again', () async {
+    final destination = _Destination(const WebConnectionState(loaded: true));
+    final muxes = <_StateMux>[];
+    final clients = <_Client>[];
+    final c = ProviderContainer(
+      overrides: [
+        webConnectionProvider.overrideWith(() => destination),
+        localRuntimeProvider.overrideWith(_Runtime.new),
+        networkKicksProvider.overrideWithValue(const Stream.empty()),
+        localClientConnectorProvider.overrideWithValue(({required baseUri, required token}) async {
+          final mux = _StateMux();
+          muxes.add(mux);
+          final client = _Client(mux: mux);
+          clients.add(client);
+          return client;
+        }),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(officialLocalConnectionProvider, (_, _) {});
+    addTearDown(sub.close);
+
+    expect((await c.read(officialLocalConnectionProvider.future))?.client, same(clients.single));
+    muxes.single.emit(DshConnectionState.unauthorized);
+    await settle();
+
+    expect(clients, hasLength(2));
+    expect(clients.first.closes, 1);
+    expect((await c.read(officialLocalConnectionProvider.future))?.client, same(clients.last));
+    expect(clients.last.closes, 0);
   });
 }

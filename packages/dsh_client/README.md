@@ -5,6 +5,7 @@ Minimal Pure-Dart client used by the official local Web connection in the Androi
 ## Retained surface
 
 - `DshClient.connect(baseUri:, token:, backgroundSessionLists:, startMux:)` for the local engine.
+- `DshClient.connectApi(...)` exchanges the launch token at `/connect` for an API operator credential; the Android shell's background client uses it so it stays out of device management.
 - `DshMux` ready generations, reconnects, ordered `$events`, pending approvals and event provenance.
 - Read-only `listSessions`, `projections`, `history` and reconnecting `watchWorkspaces`.
 - `respondApproval` sends the decision with the current generation's `clientId`.

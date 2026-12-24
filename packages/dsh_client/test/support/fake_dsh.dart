@@ -64,6 +64,27 @@ class FakeDsh {
       await response.close();
       return;
     }
+    if (request.uri.path == '/connect' && request.method == 'GET') {
+      final tokens = request.uri.queryParametersAll['token'] ?? const [];
+      final interactions = request.uri.queryParametersAll['interactions'] ?? const [];
+      if (tokens.length == 1 &&
+          tokens.single == token &&
+          interactions.length == 1 &&
+          interactions.single == 'answer') {
+        acceptedAuthority = request.headers.value('host');
+        response.statusCode = 302;
+        response.headers
+          ..set('location', './api/remote.mux')
+          ..add(
+            'set-cookie',
+            '$cookieName=$cookieValue; Max-Age=2592000; Path=/; Expires=Sat, 21 Nov 2099 19:10:16 GMT; HttpOnly; SameSite=Strict',
+          );
+      } else {
+        response.statusCode = 401;
+      }
+      await response.close();
+      return;
+    }
     if (request.uri.path == '/' && request.method == 'GET') {
       final tokens = request.uri.queryParametersAll['token'] ?? const [];
       if (tokens.length == 1 && tokens.single == token) {

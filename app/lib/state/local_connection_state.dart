@@ -22,7 +22,7 @@ typedef LocalClientConnector = Future<DshClient> Function({required Uri baseUri,
 final localClientConnectorProvider = Provider<LocalClientConnector>(
   (ref) =>
       ({required baseUri, required token}) =>
-          DshClient.connect(baseUri: baseUri, token: token, backgroundSessionLists: true, startMux: false),
+          DshClient.connectApi(baseUri: baseUri, token: token, backgroundSessionLists: true, startMux: false),
 );
 
 final networkKicksProvider = Provider<Stream<void>>((ref) => _networkKicks());
@@ -98,6 +98,13 @@ class OfficialLocalConnectionController extends AsyncNotifier<HostConnection?> {
       await closeOwned();
       return null;
     }
+
+    final states = client.mux.states.listen((status) {
+      // API operator credentials are revoked when their one mux socket closes.
+      // Rebuild to exchange the still-valid launch token for a fresh operator.
+      if (status == DshConnectionState.unauthorized && r.mounted) r.invalidateSelf();
+    });
+    r.onDispose(() => unawaited(states.cancel()));
 
     final ready = client.mux.ready(timeout: const Duration(seconds: 20));
     unawaited(

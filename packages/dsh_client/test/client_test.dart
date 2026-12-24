@@ -53,6 +53,37 @@ void main() {
     );
   });
 
+  test('API operator login exchanges /connect and carries the API cookie on RPC', () async {
+    host.handlers['session/list'] = (args) => {
+      'ok': true,
+      'value': {'items': <Object?>[]},
+    };
+    final client = await DshClient.connectApi(
+      baseUri: host.baseUri,
+      token: FakeDsh.token,
+      muxOptions: fastMux,
+      startMux: false,
+    );
+    addTearDown(client.close);
+    final cookie = client.connection.cookie!;
+    expect(cookie.name, FakeDsh.cookieName);
+    expect(cookie.value, FakeDsh.cookieValue);
+    expect(await client.listSessions(), isEmpty);
+    expect(host.requests.where((request) => request['path'] == '/'), isEmpty);
+    final login = host.requests.firstWhere((request) => request['path'] == '/connect');
+    expect(login['method'], 'GET');
+    expect(login['host'], '127.0.0.1:${host.port}');
+  });
+
+  test('bad launch token on API operator login is a typed HTTP 401', () async {
+    final connection = DshConnection(host.baseUri);
+    addTearDown(connection.close);
+    await expectLater(
+      connection.loginApi('wrong'),
+      throwsA(isA<DshHttpException>().having((error) => error.statusCode, 'status', 401)),
+    );
+  });
+
   test('ready is delivered before pending approvals and replies bind to this generation', () async {
     host.pendingWaterfalls.addAll([
       {

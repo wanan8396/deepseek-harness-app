@@ -38,11 +38,53 @@ class DshClient {
     bool backgroundSessionLists = false,
     bool startMux = true,
     Duration readyTimeout = const Duration(seconds: 20),
+  }) => _connect(
+    baseUri: baseUri,
+    token: token,
+    login: (connection, value) => connection.login(value),
+    muxOptions: muxOptions,
+    tracer: tracer,
+    backgroundSessionLists: backgroundSessionLists,
+    startMux: startMux,
+    readyTimeout: readyTimeout,
+  );
+
+  /// Connects to the local DSH web service as an API operator. The launch
+  /// token is exchanged for a credential that is independent of browser
+  /// logins, so the background client does not appear in device management.
+  static Future<DshClient> connectApi({
+    required Uri baseUri,
+    required String token,
+    MuxOptions muxOptions = const MuxOptions(),
+    DshTracer? tracer,
+    bool backgroundSessionLists = false,
+    bool startMux = true,
+    Duration readyTimeout = const Duration(seconds: 20),
+  }) => _connect(
+    baseUri: baseUri,
+    token: token,
+    login: (connection, value) => connection.loginApi(value),
+    muxOptions: muxOptions,
+    tracer: tracer,
+    backgroundSessionLists: backgroundSessionLists,
+    startMux: startMux,
+    readyTimeout: readyTimeout,
+  );
+
+  static Future<DshClient> _connect({
+    required Uri baseUri,
+    required String token,
+    required Future<DshCookie> Function(DshConnection connection, String token) login,
+    required MuxOptions muxOptions,
+    required DshTracer? tracer,
+    required bool backgroundSessionLists,
+    required bool startMux,
+    required Duration readyTimeout,
   }) async {
     final connection = DshConnection(baseUri, tracer: tracer);
     final client = DshClient(connection, muxOptions: muxOptions, backgroundSessionLists: backgroundSessionLists);
     try {
-      await connection.login(token);
+      await login(connection, token);
       if (startMux) await client.mux.ready(timeout: readyTimeout);
       return client;
     } on Object {

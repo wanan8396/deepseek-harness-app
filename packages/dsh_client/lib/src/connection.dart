@@ -143,11 +143,21 @@ class DshConnection {
   }
 
   /// Exchanges the launch token for a session cookie bound to this authority.
-  Future<DshCookie> login(String token) async {
-    final uri = resolve('/', {'token': token});
-    tracer?.call(DshTraceEntry('out', 'http', {'method': 'GET', 'path': '/?token=<redacted>'}));
+  Future<DshCookie> login(String token) => _login(resolve('/', {'token': token}), '/?token=<redacted>', '/');
+
+  /// Exchanges the launch token for an API operator credential bound to this
+  /// authority. API credentials are independent of browser logins and do not
+  /// appear in the Host's device directory.
+  Future<DshCookie> loginApi(String token, {String interactions = 'answer'}) => _login(
+    resolve('/connect', {'token': token, 'interactions': interactions}),
+    '/connect?token=<redacted>',
+    '/connect',
+  );
+
+  Future<DshCookie> _login(Uri uri, String tracedPath, String path) async {
+    tracer?.call(DshTraceEntry('out', 'http', {'method': 'GET', 'path': tracedPath}));
     final response = await _exchange('GET', uri, followRedirects: false);
-    tracer?.call(DshTraceEntry('in', 'http', {'status': response.statusCode, 'path': '/'}));
+    tracer?.call(DshTraceEntry('in', 'http', {'status': response.statusCode, 'path': path}));
     if (response.statusCode == 401) {
       throw const DshHttpException(401, 'launch token rejected (stale token, other dsh process, or wrong host:port)');
     }
