@@ -178,9 +178,9 @@ body > [data-document-portal] > [class*="_overlay"] {
   padding-left: calc(var(--dsh-sidebar-inline-padding, 12px) + var(--dsh-app-inset-left, 0px)) !important;
 }
 /* The whale remains reachable with the drawer open. Keep the account above
-   its 48px native row (the chat alone overlaps that row's empty top by 12px). */
+   the native row, whose height the shell publishes along with its insets. */
 :root:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [class*="_sidebarCol"] [data-slot="sidebar"] > [class*="_root"] {
-  padding-bottom: calc(var(--dsh-app-safe-bottom, 0px) + 48px) !important;
+  padding-bottom: calc(var(--dsh-app-safe-bottom, 0px) + var(--dsh-app-control-height, 48px)) !important;
 }
 
 /* Exact named-anchor portals use viewport coordinates on mobile WebView.

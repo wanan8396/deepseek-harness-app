@@ -480,6 +480,7 @@ class WebPageInsets {
       '--dsh-app-inset-left:${px(left)}',
       '--dsh-app-inset-right:${px(right)}',
       if (leadingAtBottom) ...[
+        '--dsh-app-control-height:${px(WebBottomHandle.height)}',
         '--dsh-app-safe-top:${px(chrome == WebChrome.side ? status : rootTop)}',
         // The system's own bottom inset (gesture bar): the native row's height
         // is added back because [bottom] already has the row's empty top taken

@@ -347,7 +347,7 @@ void main() {
       expect(row['stopped'], isEmpty);
       // A page without #root has no composer padding of its own: it keeps clear
       // of the whole native row, unlike DSH Web's composer.
-      expect(row['bodyInsets'], contains('body{padding-top:24.0px!important;padding-bottom:64.0px!important'));
+      expect(row['bodyInsets'], contains('body{padding-top:24.0px!important;padding-bottom:56.0px!important'));
       expect(row['bodyInsets'], isNot(contains('overflow:hidden')));
       expect(row['bodyInsets'], isNot(contains('#root{')));
       expect(row['keyboardSheet'], '');

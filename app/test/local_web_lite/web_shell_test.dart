@@ -90,11 +90,11 @@ class _ComputerConnection extends WebConnectionController {
   Future<void> setLocal() async => state = const WebConnectionState(loaded: true);
 }
 
-void _window(WidgetTester tester, Size size) {
+void _window(WidgetTester tester, Size size, {double systemBottom = 24}) {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
-  tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
-  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+  tester.view.padding = FakeViewPadding(top: 24, bottom: systemBottom);
+  tester.view.viewPadding = FakeViewPadding(top: 24, bottom: systemBottom);
   addTearDown(tester.view.reset);
 }
 
@@ -103,8 +103,9 @@ Future<FakeWebViewController> _liveHome(
   Size size, {
   bool adapt = true,
   bool computer = false,
+  double systemBottom = 24,
 }) async {
-  _window(tester, size);
+  _window(tester, size, systemBottom: systemBottom);
   final platform = FakeWebViewPlatform();
   WebViewPlatform.instance = platform;
   await tester.pumpWidget(
@@ -376,10 +377,10 @@ void main() {
           final row = tester.getRect(find.byKey(const ValueKey('web-controls-bottom')));
           expect(handle.left, 12);
           expect(handle.size, const Size.square(40));
-          // 48dp row + 24dp navigation inset.
-          expect(row.top, size.height - 72);
-          expect(handle.top, row.top + 4);
-          expect(row.height, 72);
+          // 40dp row + 24dp navigation inset, with no extra gap under a control.
+          expect(row.top, size.height - 64);
+          expect(handle.top, row.top);
+          expect(row.height, 64);
           // The row draws no box of its own: a transparent ColoredBox still
           // hit-tests as opaque, which put an invisible strip over the page.
           expect(
@@ -405,9 +406,9 @@ void main() {
             leadingAtBottom: true,
           );
           // The composer comes down over the row's empty top (pageOverlap), so
-          // the input box ends just above the whale; the row and its touch
-          // target stay exactly where they were.
-          expect(insets.bottom, 60);
+          // the input box ends just above the whale; the content reservation
+          // follows the same compact row as both native touch targets.
+          expect(insets.bottom, 52);
           expect(insets.lead, 0);
           expect(insets.leadHeight, 0);
           expect(insets.layerTop, 24);
@@ -419,7 +420,8 @@ void main() {
           // into that empty band.
           expect(WebBottomHandle.pageOverlap, lessThan(WebBottomHandle.height));
           // Existing page insets reserve both controls without shrinking the WebView.
-          expect(page.insetsScript, contains('--dsh-app-inset-bottom:60.0px'));
+          expect(page.insetsScript, contains('--dsh-app-inset-bottom:52.0px'));
+          expect(page.insetsScript, contains('--dsh-app-control-height:40.0px'));
           expect(page.insetsScript, contains('--dsh-app-safe-bottom:24.0px'));
           expect(page.insetsScript, contains('--dsh-app-inset-top:24.0px'));
           expect(page.insetsScript, contains('--dsh-app-lead:0.0px'));
@@ -428,6 +430,51 @@ void main() {
           expect(tester.takeException(), isNull);
         });
       }
+    }
+
+    for (final systemBottom in [0.0, 24.0, 44.0, 48.0]) {
+      testWidgets('compact controls stay above navigation and restore after typing: $systemBottom', (tester) async {
+        const size = Size(390, 844);
+        final page = await _liveHome(tester, size, systemBottom: systemBottom);
+        final platform = WebViewPlatform.instance as FakeWebViewPlatform;
+        final viewport = tester.getRect(find.byKey(fakeWebViewKey));
+        final handle = tester.getRect(find.byType(WebHandleButton));
+        final connection = tester.getRect(find.byKey(const ValueKey('web-connection-switch')));
+        final safeBottom = WebBottomHandle.bottomInset(systemBottom);
+        expect(WebBottomHandle.height, 40);
+        expect(handle.height, 40);
+        expect(connection.height, 40);
+        expect(handle.center.dy, connection.center.dy);
+        expect(handle.bottom, size.height - safeBottom);
+        expect(connection.bottom, handle.bottom);
+        expect(handle.bottom, lessThanOrEqualTo(size.height - systemBottom));
+        expect(handle.center.dy, size.height - safeBottom - 20);
+        expect(connection.overlaps(handle), isFalse);
+        final insets = WebPageInsets.resolve(
+          size: size,
+          padding: EdgeInsets.only(top: 24, bottom: systemBottom),
+          keyboard: 0,
+          dshWeb: true,
+          adapt: true,
+          leadingAtBottom: true,
+        );
+        expect(insets.rootBottom, safeBottom + 28);
+        expect(size.height - insets.rootBottom, handle.top + WebBottomHandle.pageOverlap);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        tester.view.padding = const FakeViewPadding(top: 24);
+        await pumpFrames(tester, 5);
+        expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
+        expect(page.insetsScript, contains('#root{bottom:300.0px!important}'));
+        tester.view.viewInsets = const FakeViewPadding();
+        tester.view.padding = FakeViewPadding(top: 24, bottom: systemBottom);
+        await pumpFrames(tester);
+        expect(tester.getRect(find.byType(WebHandleButton)), handle);
+        expect(tester.getRect(find.byKey(const ValueKey('web-connection-switch'))), connection);
+        expect(tester.getRect(find.byKey(fakeWebViewKey)), viewport);
+        expect(platform.controllers, hasLength(1));
+        expect(platform.controller, same(page));
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('the bottom row leaves the page between the whale and the switch touchable', (tester) async {
@@ -579,8 +626,8 @@ void main() {
       });
     }
 
-    testWidgets('stopped engine keeps disabled whale and active connection in a single 48dp row', (tester) async {
-      _window(tester, const Size(390, 844));
+    testWidgets('stopped engine keeps disabled whale and active connection above 44dp navigation', (tester) async {
+      _window(tester, const Size(390, 844), systemBottom: 44);
       await tester.pumpWidget(
         testApp(
           const WebHome(),
@@ -595,8 +642,8 @@ void main() {
       expect(find.byType(WebEntryHost), findsOneWidget);
       expect(find.byType(WebHandleButton), findsOneWidget);
       final row = tester.getRect(find.byKey(const ValueKey('web-controls-bottom')));
-      expect(row.height, 72);
-      expect(row.top, 844 - 72);
+      expect(row.height, 84);
+      expect(row.top, 844 - 84);
       final backdrop = tester.widget<ColoredBox>(
         find.descendant(of: find.byType(StartupStage), matching: find.byType(ColoredBox)).first,
       );
@@ -608,7 +655,11 @@ void main() {
       expect(find.text(appL10n.localWebExploreBeyond), findsOneWidget);
       final whale = tester.getRect(find.byType(WebHandleButton));
       expect(whale.size, const Size.square(40));
-      expect(whale.top, row.top + 4);
+      expect(whale.top, row.top);
+      expect(whale.bottom, 844 - 44);
+      final connection = tester.getRect(find.byKey(const ValueKey('web-connection-switch')));
+      expect(connection.center.dy, whale.center.dy);
+      expect(connection.bottom, whale.bottom);
       expect(tester.getRect(find.byKey(const ValueKey('local-web-waiting'))).bottom, 844,
           reason: 'the controls overlay the full-height cover rather than shifting its centre');
       expect(tester.widget<WebHandleButton>(find.byType(WebHandleButton)).onSidebar, isNull);

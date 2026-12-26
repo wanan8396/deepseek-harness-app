@@ -60,7 +60,9 @@ class WebHandleButton extends StatelessWidget {
 class WebBottomHandle extends ConsumerWidget {
   const WebBottomHandle({super.key, required this.handle, this.background});
 
-  static const height = 48.0;
+  // The controls fill the row: no extra vertical band above the system bar.
+  // Keep the system inset itself intact so taps never fall on navigation keys.
+  static const height = 40.0;
   static const buttonSize = 40.0;
   static const edge = 12.0;
   static const pageOverlap = 12.0;
@@ -128,7 +130,11 @@ class WebConnectionButton extends ConsumerWidget {
     final computer = ref.watch(webConnectionProvider.select((s) => s.mode == WebConnectionMode.computer));
     return TextButton(
       key: const ValueKey('web-connection-switch'),
-      style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant),
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        minimumSize: const Size(48, WebBottomHandle.buttonSize),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       onPressed: () => unawaited(
         Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const LocalWebSettingsScreen())),
       ),
