@@ -1598,6 +1598,7 @@ class _WebViewPageState extends State<WebViewPage> {
                     key: const ValueKey('web-controls-bottom'),
                     handle: (size) => WebHandleButton(
                       size: size,
+                      visualOffset: WebBottomHandle.contentOffset,
                       onSidebar: _loading || _error != null || _gone ? null : _toggleSidebar,
                     ),
                     background: bg,

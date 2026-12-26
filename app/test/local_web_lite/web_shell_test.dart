@@ -450,6 +450,15 @@ void main() {
         expect(handle.bottom, lessThanOrEqualTo(size.height - systemBottom));
         expect(handle.center.dy, size.height - safeBottom - 20);
         expect(connection.overlaps(handle), isFalse);
+        final mark = tester.getRect(find.byKey(const ValueKey('web-handle-mark')));
+        final label = tester.getRect(find.byKey(const ValueKey('web-connection-content')));
+        expect(WebBottomHandle.contentOffset, 8);
+        expect(mark.center.dy, handle.center.dy + 8);
+        expect(label.center.dy, connection.center.dy + 8);
+        expect(mark.center.dx, handle.center.dx);
+        expect(label.center.dx, connection.center.dx);
+        expect(handle.contains(mark.center), isTrue);
+        expect(connection.contains(label.center), isTrue);
         final insets = WebPageInsets.resolve(
           size: size,
           padding: EdgeInsets.only(top: 24, bottom: systemBottom),
@@ -470,12 +479,37 @@ void main() {
         await pumpFrames(tester);
         expect(tester.getRect(find.byType(WebHandleButton)), handle);
         expect(tester.getRect(find.byKey(const ValueKey('web-connection-switch'))), connection);
+        expect(tester.getRect(find.byKey(const ValueKey('web-handle-mark'))), mark);
+        expect(tester.getRect(find.byKey(const ValueKey('web-connection-content'))), label);
         expect(tester.getRect(find.byKey(fakeWebViewKey)), viewport);
         expect(platform.controllers, hasLength(1));
         expect(platform.controller, same(page));
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('the lowered artwork remains clickable inside the unchanged 40dp targets', (tester) async {
+      final page = await _liveHome(tester, const Size(390, 844), systemBottom: 44);
+      final handle = tester.getRect(find.byType(WebHandleButton));
+      final connection = tester.getRect(find.byKey(const ValueKey('web-connection-switch')));
+      final mark = tester.getRect(find.byKey(const ValueKey('web-handle-mark')));
+      final label = tester.getRect(find.byKey(const ValueKey('web-connection-content')));
+      expect(handle.height, 40);
+      expect(connection.height, 40);
+      expect(mark.center.dy - handle.center.dy, 8);
+      expect(label.center.dy - connection.center.dy, 8);
+      final controls = find.descendant(of: find.byType(WebBottomHandle), matching: find.byType(Stack));
+      expect(tester.widget<Stack>(controls).clipBehavior, Clip.none);
+      const toggle = 'window.__dshApp && window.__dshApp.toggleSidebar()';
+      final before = page.scripts.where((script) => script == toggle).length;
+      await tester.tapAt(mark.center);
+      await pumpFrames(tester, 2);
+      expect(page.scripts.where((script) => script == toggle), hasLength(before + 1));
+      await tester.tapAt(label.center);
+      await tester.pumpAndSettle();
+      expect(find.byType(LocalWebSettingsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('the bottom row leaves the page between the whale and the switch touchable', (tester) async {
       await _liveHome(tester, const Size(390, 844));
@@ -657,9 +691,11 @@ void main() {
       expect(whale.size, const Size.square(40));
       expect(whale.top, row.top);
       expect(whale.bottom, 844 - 44);
+      expect(tester.getRect(find.byKey(const ValueKey('web-handle-mark'))).center.dy, whale.center.dy + 8);
       final connection = tester.getRect(find.byKey(const ValueKey('web-connection-switch')));
       expect(connection.center.dy, whale.center.dy);
       expect(connection.bottom, whale.bottom);
+      expect(tester.getRect(find.byKey(const ValueKey('web-connection-content'))).center.dy, connection.center.dy + 8);
       expect(tester.getRect(find.byKey(const ValueKey('local-web-waiting'))).bottom, 844,
           reason: 'the controls overlay the full-height cover rather than shifting its centre');
       expect(tester.widget<WebHandleButton>(find.byType(WebHandleButton)).onSidebar, isNull);

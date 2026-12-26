@@ -90,7 +90,7 @@ class _ComputerWebHomeState extends ConsumerState<_ComputerWebHome> {
       reloadAfterBackground: const Duration(seconds: 60),
       dshWeb: true,
       phoneLayout: phoneLayout,
-      leading: (size) => WebHandleButton(size: size),
+      leading: (size) => WebHandleButton(size: size, visualOffset: WebBottomHandle.contentOffset),
       leadingAtBottom: true,
       root: true,
       onLoginBack: _openConnectionPage,
@@ -177,7 +177,7 @@ class _LocalWebHomeState extends ConsumerState<_LocalWebHome> {
       fit: StackFit.expand,
       children: [
         LocalWebScreen(
-          handle: (size) => WebHandleButton(size: size),
+          handle: (size) => WebHandleButton(size: size, visualOffset: WebBottomHandle.contentOffset),
           handleAtBottom: true,
           link: _link,
           onSession: _onSession,
