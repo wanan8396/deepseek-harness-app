@@ -11,9 +11,9 @@
 
 ## 当前源码状态
 
-当前源码适配官方预览版 `@deepseek-ai/dsh@0.4.0-alpha.2`，配套 Node `24.22.3`；核对升级时 npm `latest`、`next` 均为 `0.3.0-rc.5`，本仓库显式锁定 alpha 渠道的 `0.4.0-alpha.2`，不将预览版称为稳定版。保留 Root 会话删除修复、配置只读查看、手机依赖目录、原主题与启动 GIF。精确依赖锁、运行时来源、实际测试与未验证范围见[升级记录](docs/maintenance/official-0.4.0-alpha.2-upgrade.md)；旧版真机结果不作为新版安装验收。实际功能与源码入口见 [PROJECT.md](PROJECT.md)。
+当前源码适配官方首个候选版 `@deepseek-ai/dsh@0.4.0-rc.1`，配套 Node `24.22.3`；核对升级时 npm `next` 为 `0.4.0-rc.1`、`alpha` 为 `0.4.0-alpha.3`、`latest` 为 `0.3.0-rc.5`。本仓库显式锁定候选版 `0.4.0-rc.1`，不将候选版称为稳定版。保留 Root 会话删除修复、配置只读查看、手机依赖目录、原主题、启动 GIF 与底栏额外 8dp 下移。精确依赖锁、运行时来源、实际测试与未验证范围见[升级记录](docs/maintenance/official-0.4.0-rc.1-upgrade.md)；旧版真机结果不作为新版安装验收。实际功能与源码入口见 [PROJECT.md](PROJECT.md)。
 
-本次从 `0.4.0-alpha.1` 升级到 `0.4.0-alpha.2`：见[官方发布](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-alpha.2)和[升级记录](docs/maintenance/official-0.4.0-alpha.2-upgrade.md)。
+本次从 `0.4.0-alpha.2` 升级到 `0.4.0-rc.1`：见[官方发布](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)和[升级记录](docs/maintenance/official-0.4.0-rc.1-upgrade.md)。
 
 ## 下载与安装
 
