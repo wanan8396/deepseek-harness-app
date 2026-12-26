@@ -1,6 +1,6 @@
 # Official DSH runtime payload
 
-The r20 builder packages **unmodified `@deepseek-ai/dsh@0.4.0-alpha.1`** with
+The r20 builder packages **unmodified `@deepseek-ai/dsh@0.4.0-alpha.2`** with
 **official Node 24.22.3 / Linux ARM64 / glibc**. The package's Node requirement is
 `^24.22.3 || >=26.13.1`; the CLI entry remains `lib/bin.js`. A version-string
 change alone is not an upgrade. Old dependency locks remain historical inputs.
@@ -10,7 +10,7 @@ change alone is not an upgrade. Old dependency locks remain historical inputs.
 1. Download `node-v24.22.3-linux-arm64.tar.xz` and `SHASUMS256.txt` from
    <https://nodejs.org/dist/v24.22.3/>. Check the exact archive's SHA256 before
    extraction. Keep the downloaded originals. Never replace the host/global Node.
-2. Copy `runtime/locks/dsh-0.4.0-alpha.1/{package.json,package-lock.json}` into an
+2. Copy `runtime/locks/dsh-0.4.0-alpha.2/{package.json,package-lock.json}` into an
    empty staging `PREFIX`. Install using the new Node, including optional packages
    and native install hooks. Put the new Node **first** in this process's PATH so
    hooks invoking `node` use the same version. Use a new, empty HOME/DSH_HOME:

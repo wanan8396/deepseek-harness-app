@@ -11,7 +11,7 @@ Tap the whale to open the sidebar, then use the webpage's plugin entry. Built-in
 3. Enter plugin settings in its web interface and save if required.
 4. Reload or restart only as the webpage requests. Restarting can interrupt work on that engine.
 
-Installing on a computer changes its environment, not the phone. Before upgrading to 0.4.0-alpha.1, check the supported host versions of enabled plugins. Disable older-only plugins without deleting their data, then re-enable compatible versions individually. Preserving a profile does not guarantee third-party compatibility.
+Installing on a computer changes its environment, not the phone. Before upgrading to 0.4.0-alpha.2, check the supported host versions of enabled plugins. Disable older-only plugins without deleting their data, then re-enable compatible versions individually. Preserving a profile does not guarantee third-party compatibility.
 
 If you previously selected a remote execution host, check the execution location before running tasks. Older records may revert to local execution; reselect the intended host first.
 

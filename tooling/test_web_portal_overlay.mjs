@@ -1,5 +1,5 @@
 // Regression for rc2's document portal wrapper around DSH overlays.
-// DSH 0.4.0-alpha.1 mounts dialogs as
+// DSH 0.4.0-alpha.2 mounts dialogs as
 //   body > div[data-document-portal] > div.<hash>_overlay > div.<hash>_panel
 // instead of body > div.<hash>_overlay, so dsh_web_phone.css must match both.
 // jsdom does not evaluate @media: rules (including CSSMediaRule contents) are

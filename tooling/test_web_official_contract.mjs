@@ -49,7 +49,7 @@ function harness(t) {
   assert(roster && boot > 0, 'Published static-module roster and boot seam must be identifiable');
   w.eval(core.slice(0, boot).replaceAll('import.meta.url', JSON.stringify('http://127.0.0.1:3080/fixture-core.js')) + `;window.__contractStatic=${roster[1]}();`);
   for (const manifest of w.__contractStatic) w.__ModuleLoader__.load(manifest);
-  assert.equal(JSON.parse(read('dsh', 'package.json')).version, '0.4.0-alpha.1');
+  assert.equal(JSON.parse(read('dsh', 'package.json')).version, '0.4.0-alpha.2');
 
   const expose = {
     'dsh-client-ui-renderer': 'ScopeBindingProvider,RootStandardProvider,HostContext',
@@ -270,7 +270,7 @@ integration('official settings panel retains configuration action and Escape/Bac
 });
 
 integration('RC1 execution host contributes to the environment row and welcome options used by phone menus', () => {
-  // 0.4.0-alpha.1 keeps the environment row in the execution host and moves
+  // 0.4.0-alpha.2 keeps the environment row in the execution host and moves
   // the welcome hero options into the conversation module.
   assert.ok(read('dsh-client-ui-exec-host', 'lib/client.js').includes('conversation.session.panel.environment.row'),
     'Missing official execution host slot: conversation.session.panel.environment.row');
