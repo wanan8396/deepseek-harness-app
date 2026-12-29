@@ -27,7 +27,7 @@ from collections import Counter
 
 ROOT = Path(__file__).resolve().parents[1]
 EPOCH = 1767225600
-OFFICIAL_VERSION = "0.4.0-rc.2"
+OFFICIAL_VERSION = "0.4.1-alpha.1"
 NODE_VERSION = "24.22.3"
 ENGINE_PATHS = [
     "opt/dsh", "opt/node", "etc/dsh-app",
