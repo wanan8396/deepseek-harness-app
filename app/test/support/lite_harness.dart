@@ -13,6 +13,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_fonts.dart';
 export 'test_fonts.dart' show cjkFamily, loadTestFonts;
@@ -98,6 +99,11 @@ class FakeOnboardingPrefs extends OnboardingPrefsController {
   @override
   Future<void> setSetupStep(SetupStep? step) async =>
       state = step == null ? state.copyWith(clearSetupStep: true) : state.copyWith(setupStep: step);
+  @override
+  Future<void> completeAccess({bool installedCurrent = false}) async {
+    await (await SharedPreferences.getInstance()).setBool('onboarding_access_complete', true);
+    state = state.copyWith(accessComplete: true, setupStep: installedCurrent ? state.setupStep : SetupStep.finishing);
+  }
 }
 
 class FakeCurrentSession extends CurrentSessionController {
@@ -130,25 +136,42 @@ class ShellHarness {
 }
 
 Future<void> loadGoldenFonts() => loadTestFonts();
-Widget goldenApp({required Widget home, required Brightness brightness, List<Override> overrides = const [],
-  OnboardingPrefs? prefs, bool animations = false}) => testApp(
-    Builder(builder: (context) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: !animations), child: home)),
-    brightness: brightness,
-    overrides: [
-      localConnectionProvider.overrideWith(NoLocalEngine.new),
-      onboardingPrefsProvider.overrideWith(() => FakeOnboardingPrefs(prefs ?? const OnboardingPrefs(loaded: true, welcomeSeen: true))),
-      ...overrides,
-    ],
-  );
+Widget goldenApp({
+  required Widget home,
+  required Brightness brightness,
+  List<Override> overrides = const [],
+  OnboardingPrefs? prefs,
+  bool animations = false,
+}) => testApp(
+  Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: !animations),
+      child: home,
+    ),
+  ),
+  brightness: brightness,
+  overrides: [
+    localConnectionProvider.overrideWith(NoLocalEngine.new),
+    onboardingPrefsProvider.overrideWith(
+      () => FakeOnboardingPrefs(prefs ?? const OnboardingPrefs(loaded: true, welcomeSeen: true)),
+    ),
+    ...overrides,
+  ],
+);
 
-void goldenBoth(String name, Widget Function() home, {List<Override> Function()? overrides,
-  Future<void> Function(WidgetTester)? before}) {
+void goldenBoth(
+  String name,
+  Widget Function() home, {
+  List<Override> Function()? overrides,
+  Future<void> Function(WidgetTester)? before,
+}) {
   for (final brightness in Brightness.values) {
     testWidgets('$name (${brightness.name})', (tester) async {
       await tester.runAsync(loadGoldenFonts);
       usePhoneSurface(tester);
-      await tester.pumpWidget(goldenApp(home: home(), brightness: brightness, overrides: overrides?.call() ?? const []));
+      await tester.pumpWidget(
+        goldenApp(home: home(), brightness: brightness, overrides: overrides?.call() ?? const []),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       if (before != null) await before(tester);
@@ -158,12 +181,22 @@ void goldenBoth(String name, Widget Function() home, {List<Override> Function()?
 }
 
 Future<void> pumpFrames(WidgetTester tester, [int frames = 6]) async {
-  for (var i = 0; i < frames; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
-void mockClipboard(WidgetTester tester) => tester.binding.defaultBinaryMessenger
-    .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
 
-const runningStatus = RuntimeStatus(phase: RuntimePhase.running, abi: 'arm64-v8a',
-  bundledVersion: 'official-rc1-fixture', installedVersion: 'official-rc1-fixture',
-  dshVersion: '0.4.0-alpha.2', nodeVersion: '24.22.3', baseUrl: 'http://127.0.0.1:3080', token: 'fixture-token');
+void mockClipboard(WidgetTester tester) =>
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+
+const runningStatus = RuntimeStatus(
+  phase: RuntimePhase.running,
+  abi: 'arm64-v8a',
+  bundledVersion: 'official-rc1-fixture',
+  installedVersion: 'official-rc1-fixture',
+  dshVersion: '0.4.0-alpha.2',
+  nodeVersion: '24.22.3',
+  baseUrl: 'http://127.0.0.1:3080',
+  token: 'fixture-token',
+);
 const sampleLogs = ['[dsh-app] runtime ready', 'dsh web: http://127.0.0.1:3080/?token=•••'];

@@ -79,7 +79,8 @@ class LocalWebLiteNativeTest {
             "LinksPlugin()", "SharePlugin()", "ShortcutsPlugin()", "DiagnosticsPlugin()", "WebFilesPlugin()", "WebViewPlugin()")) {
             assertTrue(registration, activity.contains(registration))
         }
-        assertTrue(activity.contains("MlKitRuntime.initialize(applicationContext)"))
+        assertFalse(activity.contains("initializePairingScanner"))
+        assertFalse(activity.contains("MlKitRuntime"))
         assertTrue(activity.contains("LaunchThemeSync.sync(this)"))
         assertFalse(activity.contains("LaunchClipPlugin"))
         val launch = File(source, "launch/LaunchScreen.kt").readText()

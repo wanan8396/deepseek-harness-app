@@ -140,23 +140,27 @@ object RootLaunchMain {
                                 code = owned.waitFor()
                             } catch (_: Exception) { failure = "root_launch_failed" }
                             finally {
+                                val cleanupStarted = System.nanoTime()
                                 // Wait for any scoped deletion before ownership repair; no cleanup/deletion race.
                                 synchronized(guard) { sessions = null }
-                                namespace?.let { owned ->
-                                    runCatching { owned.outputStream.close() }
-                                    if (!runCatching { owned.waitFor(5, TimeUnit.SECONDS) }.getOrDefault(false)) {
-                                        runCatching { owned.destroyForcibly() }
-                                        runCatching { RootOwnershipRepair.retireRecordedNamespace(plan) }
+                                cleanupPhase("stop") {
+                                    namespace?.let { owned ->
+                                        runCatching { owned.outputStream.close() }
+                                        if (!runCatching { owned.waitFor(5, TimeUnit.SECONDS) }.getOrDefault(false)) {
+                                            runCatching { owned.destroyForcibly() }
+                                            runCatching { RootOwnershipRepair.retireRecordedNamespace(plan) }
+                                        }
                                     }
                                 }
-                                pumps.forEach { runCatching { it.join(2000) } }
+                                cleanupPhase("drain") { pumps.forEach { runCatching { it.join(2000) } } }
                                 val clean = lease != null && runCatching {
-                                    RootOwnershipRepair.retireRecordedNamespace(plan, namespacePin)
-                                    RootOwnershipRepair.finish(plan)
+                                    cleanupPhase("retire") { RootOwnershipRepair.retireRecordedNamespace(plan, namespacePin) }
+                                    cleanupPhase("ownership") { RootOwnershipRepair.finish(plan) }
                                 }.isSuccess
                                 namespacePin?.let { runCatching { Os.close(it) } }
                                 if (!clean) failure = "root_cleanup_blocked"
                                 runCatching { lease?.close() }
+                                android.util.Log.i("DSH-RootCleanup", "exit totalMs=${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - cleanupStarted)} clean=$clean")
                                 synchronized(guard) { child = null }
                                 runCatching {
                                     if (started) send(JSONObject().put("event", "exit").put("code", if (clean) code else RootRuntimeProtocol.CLEANUP_EXIT)
@@ -178,6 +182,18 @@ object RootLaunchMain {
             worker?.join()
         }
         exitProcess(0)
+    }
+
+    private inline fun <T> cleanupPhase(stage: String, work: () -> T): T {
+        val started = System.nanoTime()
+        var complete = false
+        try {
+            val result = work()
+            complete = true
+            return result
+        } finally {
+            android.util.Log.i("DSH-RootCleanup", "exit $stage elapsedMs=${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)} complete=$complete")
+        }
     }
 
     private fun discard(stream: InputStream) = thread(isDaemon = true) {

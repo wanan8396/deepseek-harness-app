@@ -1,6 +1,6 @@
 # 本机运行环境
 
-选择本机后，手机壳启动随包的官方 DeepSeek harness 运行时，再在 App 内显示它提供的网页。首次使用按页面安装运行环境；启动与网页首次加载期间会显示鲸鱼动图。
+手机壳只启动随包的官方 DeepSeek harness 运行时，再在 App 内显示它提供的网页。首次使用按页面安装运行环境；启动与网页首次加载期间会显示鲸鱼动图。
 
 ## Root 优先与 PRoot 回退
 
@@ -13,13 +13,13 @@ Root 的权限更大，运行命令前仍需核对目标文件与动作。Root �
 
 ## profile 与数据位置
 
-官方引擎使用自己的 HOME/profile 保存账号配置、providers、插件与对话数据；工作区文件保存在对应目录。切换到电脑后使用电脑自己的 HOME/profile，不会自动同步手机记录。
+官方引擎使用自己的 HOME/profile 保存账号配置、providers、插件与对话数据；工作区文件保存在对应目录。
 
 恢复用途的隔离 profile 与正常 profile 不是同一套配置。若页面或维护流程启用了隔离环境，原列表未出现不等于原数据被删除；回到正常配置后再核实。不要为了找回列表而直接清空运行环境。
 
 ## 依赖、下载与编译目录
 
-本机启动自动准备统一目录 `/root/.local/share/deepseek-harness/dependencies`，并在手机 Linux 环境中设置 `$DSH_DEPENDENCY_ROOT`。正常与恢复 profile、Root 与 PRoot 共用同一持久私有目录；配置隔离不另建工具副本。电脑网页不使用手机的这些环境变量。这是目录说明，不新增按钮。
+本机启动自动准备统一目录 `/root/.local/share/deepseek-harness/dependencies`，并在手机 Linux 环境中设置 `$DSH_DEPENDENCY_ROOT`。正常与恢复 profile、Root 与 PRoot 共用同一持久私有目录；配置隔离不另建工具副本。这是目录说明，不新增按钮。
 
 以下子目录都位于 `$DSH_DEPENDENCY_ROOT` 内：
 
@@ -87,4 +87,4 @@ cmake --build "$DSH_DEPENDENCY_ROOT/build/my-tool"
 
 ## 启动失败
 
-错误页面出现后点重试。普通等待不需要不断重开 App；连续失败时记录版本、页面错误与启动方式，见 [常见问题](11-faq.md)。使用电脑网页不会把电脑的引擎安装到手机，详见 [网页连接](05-web.md)。
+错误页面出现后点重试。普通等待不需要不断重开 App；连续失败时记录版本、页面错误与启动方式，见 [常见问题](11-faq.md)。

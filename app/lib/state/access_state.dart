@@ -31,7 +31,7 @@ enum AccessItem {
     _ => null,
   };
 
-  bool get dialog => this == storage || this == battery;
+  bool get dialog => this == storage;
 }
 
 enum AccessState {
@@ -55,12 +55,7 @@ List<AccessItem> accessItemsFor(AccessFeature feature, String? vendor) {
   final own = vendorSwitches[vendor] ?? const <AccessItem>[];
   final items = switch (feature) {
     AccessFeature.files => [AccessItem.storage],
-    AccessFeature.background => [
-      AccessItem.notifications,
-      AccessItem.battery,
-      AccessItem.vendorBackground,
-      AccessItem.autostart,
-    ],
+    AccessFeature.background => [AccessItem.notifications, AccessItem.battery, ...own],
   };
   return [
     for (final item in AccessItem.values)
@@ -95,19 +90,32 @@ class AccessReadings {
   };
 }
 
-/// A vendor visit records navigation only. It never claims a detected grant.
-AccessState? accessStateOf(AccessItem item, AccessReadings readings, Set<AccessItem> visited) {
-  if (item.vendor) return visited.contains(item) ? AccessState.visited : AccessState.unknown;
+const _unconfirmed = <AccessItem>{};
+
+/// System grants are readings. Maker switches have no public query API, so
+/// only the user's explicit confirmation (after a visit or settings fallback)
+/// settles them. A visit by itself is not a confirmation.
+AccessState? accessStateOf(
+  AccessItem item,
+  AccessReadings readings,
+  Set<AccessItem> visited, [
+  Set<AccessItem> confirmed = _unconfirmed,
+]) {
+  if (item.vendor) {
+    return confirmed.contains(item)
+        ? AccessState.on
+        : (visited.contains(item) ? AccessState.visited : AccessState.unknown);
+  }
   return switch (readings.granted(item)) {
     true => AccessState.on,
     false => AccessState.off,
-    null => null,
+    null => AccessState.unknown,
   };
 }
 
 abstract class AccessDriver {
   Future<AccessReadings> read();
-  Future<bool> open(AccessItem item, {bool again = false});
+  Future<bool> open(AccessItem item, {bool again = false, bool permissionAsked = false});
   Future<bool> openAppInfo();
 }
 
@@ -128,7 +136,6 @@ class SystemAccessDriver implements AccessDriver {
   @override
   Future<AccessReadings> read() async {
     final bridge = ref.read(runtimeBridgeProvider);
-    final info = _safe(() => ref.read(backgroundSettingsProvider.future));
     final storage = _safe(() async => (await bridge.storageStatus()).granted);
     final notifications = _safe(() async {
       final status = await ref.read(notifyChannelProvider).status();
@@ -136,21 +143,26 @@ class SystemAccessDriver implements AccessDriver {
     });
     final battery = _safe(bridge.batteryExempt);
     final metered = _safe(bridge.networkMetered);
-    final settings = await info;
-    ref.invalidate(batteryExemptProvider);
-    ref.invalidate(notifySystemStatusProvider);
-    return AccessReadings(
-      vendor: settings?.vendor,
-      appLabel: settings?.label,
+    final readings = AccessReadings(
       storage: await storage,
       notifications: await notifications,
       battery: await battery,
       metered: await metered,
     );
+    // Vendor identity is stable; do not hide and then add rows as grants change.
+    final settings = await _safe(() => ref.read(backgroundSettingsProvider.future));
+    return AccessReadings(
+      vendor: settings?.vendor,
+      appLabel: settings?.label,
+      storage: readings.storage,
+      notifications: readings.notifications,
+      battery: readings.battery,
+      metered: readings.metered,
+    );
   }
 
   @override
-  Future<bool> open(AccessItem item, {bool again = false}) async {
+  Future<bool> open(AccessItem item, {bool again = false, bool permissionAsked = false}) async {
     final bridge = ref.read(runtimeBridgeProvider);
     return await _safe<bool>(() async {
           switch (item) {
@@ -163,6 +175,7 @@ class SystemAccessDriver implements AccessDriver {
             case AccessItem.notifications:
               return ref.read(notifyChannelProvider).openSettings();
             case AccessItem.battery:
+              // Opening a system page is not a grant; refresh() reads the result.
               return await bridge.requestBatteryExempt() ?? false;
             case AccessItem.vendorBackground || AccessItem.autostart:
               return await bridge.openVendorSettings(item.vendorWire!) != null;
@@ -179,7 +192,8 @@ class SystemAccessDriver implements AccessDriver {
 /// enables the existing /sdcard mount; returning from settings alone does not.
 Future<void> applyFileAccess(ProviderContainer container) async {
   final readings = await container.read(accessReadingsProvider.notifier).refresh();
-  if (readings.storage != true || container.read(settingsProvider).phoneStorage) return;
+  if (readings.storage != true) throw StateError('file_permission_not_granted');
+  if (container.read(settingsProvider).phoneStorage) return;
   await container.read(settingsProvider.notifier).setPhoneStorage(true);
   final phase = container.read(localRuntimeProvider).status.phase;
   if (phase == RuntimePhase.running || phase == RuntimePhase.starting) {

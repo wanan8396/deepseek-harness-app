@@ -1,26 +1,25 @@
 # Official web plugins
 
-The DeepSeek harness phone shell displays the official webpage; plugins run in the current engine. This uses ordinary official Web plugins, not the old phone-specific native SDK, bridge panels or native plugin market.
+The DeepSeek harness phone shell displays the local official webpage; plugins run in the local engine. This uses ordinary official Web plugins, not the old phone-specific native SDK, bridge panels or native plugin market.
 
 ## Find plugins
 
-Tap the whale to open the sidebar, then use the webpage's plugin entry. Built-in plugins in official settings differ from dynamic-plugin pages: the former configure bundled components, while the latter provide their own available installation and management actions.
+Tap the Open sidebar button at the webpage's top left, then use the webpage's plugin entry. Built-in plugins in official settings differ from dynamic-plugin pages: the former configure bundled components, while the latter provide their own available installation and management actions.
 
-1. Confirm whether the destination is the phone or a computer.
-2. Read the plugin's source, version requirements and documentation before using its web install or enable action.
-3. Enter plugin settings in its web interface and save if required.
-4. Reload or restart only as the webpage requests. Restarting can interrupt work on that engine.
+1. Read the plugin's source, version requirements and documentation before using its web install or enable action.
+2. Enter plugin settings in its web interface and save if required.
+3. Reload or restart only as the webpage requests. Restarting can interrupt work on the local engine.
 
-Installing on a computer changes its environment, not the phone. Before upgrading to 0.4.1-alpha.1, check the supported host versions of enabled plugins; audit each currently used plugin separately and do not claim compatibility before verification. Disable older-only plugins without deleting their data, then re-enable them individually once compatibility is confirmed. Preserving a profile does not guarantee third-party compatibility.
+Before upgrading to 0.4.1-alpha.1, check the supported host versions of enabled plugins. Disable older-only plugins without deleting their data, then re-enable compatible versions individually. Preserving a profile does not guarantee third-party compatibility.
 
 If you previously selected a remote execution host, check the execution location before running tasks. Older records may revert to local execution; reselect the intended host first.
 
 ## A plugin is missing or an action fails
 
-- Check that it is installed on the current engine, enabled and compatible with the version.
+- Check that it is installed on the current local engine, enabled and compatible with the version.
 - Read the error and restart notice. Retain the failure state rather than assuming another tap succeeded.
 - If the official page lacks an entry, do not look for old native SDK buttons, status strips or message-menu placements.
-- Install scripts, tools and model calls run on the destination engine. A plugin may access its available files or external services. Use designated fields for service credentials.
+- Install scripts, tools and model calls run on the local engine. A plugin may access its available files or external services. Use designated fields for service credentials.
 
 ## Disable and uninstall
 

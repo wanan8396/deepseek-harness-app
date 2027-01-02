@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
-import 'web_connection_state.dart';
 
 /// The official phone-local client; no remote transport or native chat owner.
 class HostConnection {
@@ -60,14 +59,11 @@ Stream<void> _networkKicks() {
   return controller.stream;
 }
 
-/// Read-only owner for the phone's official Web service. Computer pages never
-/// provide an endpoint here, and never initialize the local runtime through it.
+/// Read-only owner for the phone's official Web service.
 class OfficialLocalConnectionController extends AsyncNotifier<HostConnection?> {
   @override
   Future<HostConnection?> build() async {
     final r = ref;
-    final destination = r.watch(webConnectionProvider.select((s) => (s.loaded, s.mode)));
-    if (!destination.$1 || destination.$2 != WebConnectionMode.local) return null;
     final endpoint = r.watch(
       localRuntimeProvider.select((s) {
         final status = s.status;
@@ -124,7 +120,7 @@ class OfficialLocalConnectionController extends AsyncNotifier<HostConnection?> {
   }
 }
 
-/// Consumers share one client. Mode/token changes dispose the build's captured
+/// Consumers share one client. Runtime/token changes dispose the build's captured
 /// owner; late connectors close their client exactly once instead of publishing.
 final officialLocalConnectionProvider = AsyncNotifierProvider<OfficialLocalConnectionController, HostConnection?>(
   OfficialLocalConnectionController.new,

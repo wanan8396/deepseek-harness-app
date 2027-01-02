@@ -3,7 +3,6 @@
   "webConfigDocumentReadOnly": "Read only · Current running configuration",
   "webConfigDocumentReadFailed": "The configuration file did not open. Check that the local engine is still running and retry.",
   "localWebExploreBeyond": "Explore beyond the known",
-  "webComputerCheckConnection": "Check the phone and computer network connection and that the computer web service is running",
   "webTitle": "DSH Web",
   "webLocalAppOnly": "This phone’s link has a launch token and only opens in the app",
   "webEngineStartFailed": "Couldn’t start the engine",

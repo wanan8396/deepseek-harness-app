@@ -91,7 +91,7 @@ class SettingsController extends Notifier<AppSettings> {
     await _loaded;
     if (!ref.mounted) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_phoneStorageKey, value);
+    if (!await prefs.setBool(_phoneStorageKey, value)) throw StateError('phone_storage_save_failed');
     if (ref.mounted) state = state.copyWith(phoneStorage: value);
   }
 

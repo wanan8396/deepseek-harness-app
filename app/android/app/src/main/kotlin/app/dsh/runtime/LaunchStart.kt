@@ -3,7 +3,6 @@ package app.dsh.runtime
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONObject
 
 /**
  * 「打开 App 时自动启动」 as soon as the activity is created. The app root (RootGate,
@@ -16,7 +15,6 @@ object LaunchStart {
     /** Flutter's shared_preferences store and its keys (app/lib/state/settings_state.dart). */
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
     private const val K_PHONE_STORAGE = "flutter.phone_storage"
-    private const val K_WEB_CONNECTION = "flutter.web_connection.v1"
 
     private var liteGeneration = 0L
     @Volatile internal var liteAppOpen = false
@@ -31,25 +29,13 @@ object LaunchStart {
     @Volatile var decided: Boolean? = null
         private set
 
-    /** Each real activity entry follows the current local/computer connection. */
+    /** Start the local runtime on a real activity entry, not a background callback. */
     fun onActivityCreate(context: Context, live: () -> Boolean = { true }) {
         startLiteWhenReady(context.applicationContext, live)
     }
 
-    internal fun isComputerConnection(raw: String?): Boolean =
-        raw != null && runCatching { JSONObject(raw).optString("mode") == "computer" }.getOrDefault(false)
-
-    internal fun shouldAllowLocalRuntime(appOpen: Boolean, computer: Boolean): Boolean =
-        appOpen && !computer
-
-    internal fun localRuntimeAllowed(context: Context): Boolean {
-        val computer = isComputerConnection(context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
-            .getString(K_WEB_CONNECTION, null))
-        return shouldAllowLocalRuntime(liteAppOpen, computer)
-    }
-
-    internal fun shouldStartLite(computer: Boolean, phase: String?): Boolean =
-        !computer && phase in setOf(RuntimeController.Phase.INSTALLED.wire, RuntimeController.Phase.ERROR.wire)
+    internal fun shouldStartLite(phase: String?): Boolean =
+        phase in setOf(RuntimeController.Phase.INSTALLED.wire, RuntimeController.Phase.ERROR.wire)
 
     internal fun shouldStopOnDestroy(finishing: Boolean, changingConfigurations: Boolean): Boolean =
         finishing && !changingConfigurations
@@ -75,17 +61,15 @@ object LaunchStart {
         Handler(Looper.getMainLooper()).post {
             if (generation != liteGeneration || !live()) return@post
             val prefs = app.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
-            fun computer() = isComputerConnection(prefs.getString(K_WEB_CONNECTION, null))
-            if (computer()) { decided = false; return@post }
             val controller = RuntimeController.get(app)
             fun attempt() {
                 if (generation != liteGeneration) return
-                if (!live() || computer()) { clearLitePending(); decided = false; return }
+                if (!live()) { clearLitePending(); decided = false; return }
                 val phase = controller.phase.wire
                 // Reopening while the previous process stops, or finishing first install, is not a missed start.
                 if (phase in setOf("notInstalled", "installing", "stopping")) return
                 clearLitePending()
-                if (!shouldStartLite(false, phase)) { decided = phase in setOf("starting", "running"); return }
+                if (!shouldStartLite(phase)) { decided = phase in setOf("starting", "running"); return }
                 decided = runCatching {
                     controller.start(phoneStorage = prefs.getBoolean(K_PHONE_STORAGE, false))
                     WebViewWarmup.request(app)

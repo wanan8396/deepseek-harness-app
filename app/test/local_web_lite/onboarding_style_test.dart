@@ -10,7 +10,6 @@ import 'package:dsh_app/ui/access/lite_permissions_page.dart';
 import 'package:dsh_app/ui/launch/launch_overlay.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_flow.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_scaffold.dart';
-import 'package:dsh_app/ui/onboarding/welcome_page.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -97,44 +96,37 @@ void _expectPrimary(WidgetTester tester, Key key, Brightness brightness) {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-
   group('lite onboarding styling and retained actions', () {
     for (final brightness in Brightness.values) {
       final mode = brightness.name;
-      testWidgets('Welcome first button and whale brand ($mode)', (tester) async {
-        var starts = 0;
+      testWidgets('single permission card, icon, grant and continue remain functional ($mode)', (tester) async {
+        final driver = FakeAccessDriver(
+          offPhone,
+          answer: (item, now) => readingsWith(
+            now,
+            storage: item == AccessItem.storage ? true : now.storage,
+            notifications: item == AccessItem.notifications ? true : now.notifications,
+            battery: item == AccessItem.battery ? true : now.battery,
+          ),
+        );
+        var done = 0;
         await _pump(
           tester,
           OnboardingFlow(
-            step: OnboardingStep.welcome,
-            onWelcomeDone: () => starts++,
+            step: OnboardingStep.access,
             onRuntimeDone: () {},
+            onFinishAccess: () async {},
+            onAccessDone: () => done++,
           ),
           brightness,
+          driver: driver,
         );
-        expect(find.byType(WelcomePage), findsOneWidget);
-        expect(find.byKey(const ValueKey('lite-brand-whale')), findsOneWidget);
-        expect(find.byKey(const ValueKey('lite-brand-wordmark')), findsOneWidget);
         expect(find.byType(AppBackdrop), findsNothing);
         final scaffold = tester.widget<Scaffold>(find.byKey(const ValueKey('lite-onboarding-scaffold')));
         expect(
           scaffold.backgroundColor,
           brightness == Brightness.dark ? const Color(0xff151517) : const Color(0xfff7f8fa),
         );
-        _expectPrimary(tester, const ValueKey('lite-welcome-start'), brightness);
-        await _shot(tester, 'welcome-$mode');
-        await tester.tap(find.byKey(const ValueKey('lite-welcome-start')));
-        expect(starts, 1);
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('single permission card, icon, grant and continue remain functional ($mode)', (tester) async {
-        final driver = FakeAccessDriver(
-          offPhone,
-          answer: (item, now) => item == AccessItem.storage ? readingsWith(now, storage: true) : now,
-        );
-        var done = 0;
-        await _pump(tester, LitePermissionsPage(onDone: () => done++), brightness, driver: driver);
         _expectCard(tester, brightness);
         _expectPrimary(tester, const ValueKey('lite-permissions-continue'), brightness);
         _expectPrimary(tester, const ValueKey('lite-permission-get-storage'), brightness);
@@ -163,32 +155,78 @@ void main() {
         expect(titleImages.map((image) => (image.image as AssetImage).assetName), [
           brightness == Brightness.dark ? 'assets/branding/whale-dark.png' : 'assets/branding/whale.png',
         ]);
-        expect(find.text('查看设置'), findsNWidgets(2));
+        expect(
+          find.descendant(of: find.byKey(const ValueKey('lite-permission-get-storage')), matching: find.text('去开启')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('lite-permission-get-notifications')),
+            matching: find.text('去开启'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: find.byKey(const ValueKey('lite-permission-get-battery')), matching: find.text('去开启')),
+          findsOneWidget,
+        );
         expect(find.text('我已开启'), findsNWidgets(2));
+        expect(
+          tester.widget<FilledButton>(find.byKey(const ValueKey('lite-permissions-continue'))).onPressed,
+          isNotNull,
+        );
+        await tester.tap(find.byKey(const ValueKey('lite-permissions-continue')));
+        await _frames(tester);
+        expect(done, 0, reason: 'A completion tap cannot substitute for a system grant');
+        expect(tester.widget<Text>(find.byKey(const ValueKey('lite-permission-state-storage'))).data, '未开启');
         expect(find.byKey(const ValueKey('lite-permission-confirm-storage')), findsNothing);
         await _shot(tester, 'permissions-page-$mode');
         await tester.tap(find.byKey(const ValueKey('lite-permission-get-storage')));
         await _frames(tester);
         expect(driver.opened, ['storage']);
         expect(driver.readings.storage, isTrue);
+        await tester.ensureVisible(find.byKey(const ValueKey('lite-permission-get-notifications')));
+        await tester.tap(find.byKey(const ValueKey('lite-permission-get-notifications')));
+        await _frames(tester);
+        await tester.ensureVisible(find.byKey(const ValueKey('lite-permission-get-battery')));
+        await tester.tap(find.byKey(const ValueKey('lite-permission-get-battery')));
+        await _frames(tester);
+        expect(driver.opened, contains('storage'));
         expect(find.byKey(const ValueKey('lite-permission-row-battery')), findsOneWidget);
         expect(
           tester.widget<FilledButton>(find.byKey(const ValueKey('lite-permission-get-storage'))).onPressed,
           isNull,
         );
-        await tester.ensureVisible(find.byKey(const ValueKey('lite-permission-confirm-vendorBackground')));
-        await tester.tap(find.byKey(const ValueKey('lite-permission-confirm-vendorBackground')));
+        expect(
+          tester.widget<TextButton>(find.byKey(const ValueKey('lite-permission-confirm-vendorBackground'))).onPressed,
+          isNull,
+        );
+        await tester.ensureVisible(find.byKey(const ValueKey('lite-permission-get-vendorBackground')));
+        await tester.tap(find.byKey(const ValueKey('lite-permission-get-vendorBackground')));
         await _frames(tester);
-        expect(find.text('已确认开启'), findsOneWidget);
-        expect(find.byKey(const ValueKey('lite-permission-confirm-vendorBackground')), findsNothing);
+        expect(find.byKey(const ValueKey('lite-permission-confirm-vendorBackground')), findsOneWidget);
+        expect(
+          tester.widget<TextButton>(find.byKey(const ValueKey('lite-permission-confirm-vendorBackground'))).onPressed,
+          isNotNull,
+        );
         expect(
           tester.widget<FilledButton>(find.byKey(const ValueKey('lite-permission-get-vendorBackground'))).onPressed,
           isNotNull,
         );
+        for (final item in [AccessItem.vendorBackground, AccessItem.autostart]) {
+          if (item == AccessItem.autostart) {
+            await tester.ensureVisible(find.byKey(ValueKey('lite-permission-get-${item.name}')));
+            await tester.tap(find.byKey(ValueKey('lite-permission-get-${item.name}')));
+            await _frames(tester);
+          }
+          await tester.ensureVisible(find.byKey(ValueKey('lite-permission-confirm-${item.name}')));
+          await tester.tap(find.byKey(ValueKey('lite-permission-confirm-${item.name}')));
+          await _frames(tester);
+        }
         await tester.ensureVisible(find.byKey(const ValueKey('lite-permissions-continue')));
         await tester.tap(find.byKey(const ValueKey('lite-permissions-continue')));
         await _frames(tester);
-        expect(driver.readings.battery, isFalse);
+        expect(driver.readings.battery, isTrue);
         expect(done, 1);
         expect(tester.takeException(), isNull);
       });
@@ -207,7 +245,7 @@ void main() {
           expect(find.byKey(ValueKey('lite-permission-row-${item.name}')), findsOneWidget);
         }
         expect(tester.widget<Text>(find.byKey(const ValueKey('lite-permission-state-storage'))).data, '已开启');
-        expect(find.text('未开启'), findsNWidgets(2));
+        expect(find.text('去开启'), findsNWidgets(2));
         expect(
           tester.widget<FilledButton>(find.byKey(const ValueKey('lite-permission-get-storage'))).onPressed,
           isNull,
@@ -215,7 +253,8 @@ void main() {
         await tester.ensureVisible(find.byKey(const ValueKey('lite-permissions-continue')));
         await tester.tap(find.byKey(const ValueKey('lite-permissions-continue')));
         await _frames(tester);
-        expect(done, 1);
+        expect(done, 0);
+        expect(find.text('没能完成设置'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -251,7 +290,7 @@ void main() {
           child: LitePermissionsPage(onDone: () => done++),
         ),
         Brightness.light,
-        driver: FakeAccessDriver(const AccessReadings(storage: false)),
+        driver: FakeAccessDriver(const AccessReadings(storage: true, notifications: true, battery: true)),
         size: const Size(320, 568),
       );
       await tester.ensureVisible(find.byKey(const ValueKey('lite-permissions-continue')));

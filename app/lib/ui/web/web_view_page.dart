@@ -19,7 +19,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'web_back.dart';
 import 'web_file_chooser.dart';
-import 'web_handle.dart';
 import 'local_settings_document.dart';
 import 'local_session_deletion.dart';
 import 'startup_cover.dart';
@@ -47,13 +46,10 @@ class WebViewPage extends StatefulWidget {
     this.lightBackground = const Color(0xFFFFFFFF),
     this.darkBackground = const Color(0xFF151517),
     this.dshWeb = false,
-    this.computerWeb = false,
     this.phoneLayout = true,
     this.openTarget,
     this.leading,
-    this.leadingAtBottom = false,
     this.root = false,
-    this.onLoginBack,
     this.link,
     this.onSession,
   });
@@ -82,10 +78,6 @@ class WebViewPage extends StatefulWidget {
   /// the way back above its sidebar.
   final bool dshWeb;
 
-  /// A computer-hosted webpage: failures concern the computer's web service,
-  /// never the phone's local runtime. It uses the website's own login/cookies.
-  final bool computerWeb;
-
   /// With [dshWeb]: adapt the layout. Off leaves DSH Web's own layout alone:
   /// at phone widths its drawer keeps a leading seat in the header row for
   /// its sidebar opener, and the handle takes the far left of that row while
@@ -102,19 +94,12 @@ class WebViewPage extends StatefulWidget {
   /// as its way back instead (the marker in DSH Web's leading seat).
   final Widget Function(double size)? leading;
 
-  /// DSH Web only: move [leading] to a reserved bottom row. The WebView
-  /// retains its full size; existing page insets keep the composer above it.
-  final bool leadingAtBottom;
-
-  bool get _bottomLeading => dshWeb && leadingAtBottom && leading != null;
+  /// The root webpage owns its own header; no native toolbar or bottom row.
+  bool get _webHome => dshWeb && root;
 
   /// The page is the app's home (网页模式): back leaves the app once the page
   /// has nowhere to go back to, as on the native home ([WebBackDispatcher]).
   final bool root;
-
-  /// Computer pages showing the Host's anonymous login get a native back
-  /// control and system-back route instead of exiting the app.
-  final VoidCallback? onLoginBack;
 
   /// Lets the caller act on the live page (open a target, fill the composer).
   final DshWebLink? link;
@@ -125,7 +110,7 @@ class WebViewPage extends StatefulWidget {
 
   bool get _adapt => dshWeb && phoneLayout;
 
-  bool get _watchModal => root && dshWeb;
+  bool get _watchAppearance => root && dshWeb;
 
   @override
   State<WebViewPage> createState() => _WebViewPageState();
@@ -250,7 +235,7 @@ class WebPageInsets {
     this.frameBottom = 0,
     this.keyboard = 0,
     this.compact = false,
-    this.leadingAtBottom = false,
+    this.webHome = false,
   });
 
   /// The insets for a page in a window of [size] with system [padding] and a
@@ -264,30 +249,24 @@ class WebPageInsets {
     required double keyboard,
     required bool dshWeb,
     required bool adapt,
-    bool leadingAtBottom = false,
+    bool webHome = false,
   }) {
-    if (dshWeb && leadingAtBottom) {
+    if (dshWeb && webHome) {
       final base = WebPageInsets.resolve(size: size, padding: padding, keyboard: keyboard, dshWeb: true, adapt: adapt);
-      const controlsHeight = WebBottomHandle.height;
-      // Lite's composer comes down over the empty top of the native row, so the
-      // input box ends just above the whale: one gap, not a row's height.
-      const overlap = WebBottomHandle.pageOverlap;
-      final reserve = WebBottomHandle.bottomInset(padding.bottom) + controlsHeight - overlap;
+      final gesture = math.max(padding.bottom, WebChromeMetrics.gestureFloor);
       return WebPageInsets(
         chrome: base.chrome,
         rootTop: padding.top,
-        rootBottom: base.chrome == WebChrome.side ? 0 : reserve,
+        rootBottom: gesture,
         left: base.left,
         right: base.right,
         layerTop: padding.top,
-        bottom: reserve,
+        bottom: gesture,
         lead: 0,
         leadHeight: 0,
-        status: base.status,
-        frameBottom: keyboard > 0 ? 0 : reserve,
         keyboard: keyboard,
         compact: base.compact,
-        leadingAtBottom: true,
+        webHome: true,
       );
     }
     final typing = keyboard > 0;
@@ -420,15 +399,15 @@ class WebPageInsets {
   /// and the app's buttons in it step aside for the composer.
   final bool compact;
 
-  /// Native leading lives in the reserved bottom row, not the header.
-  final bool leadingAtBottom;
+  /// The webpage header owns navigation; reserve only system safe areas.
+  final bool webHome;
 
   /// Where the page's layers end now: above the keyboard while typing.
   double get layerBottom => keyboard > 0 ? keyboard : bottom;
 
   /// Bottom of the app's controls: content below this is fully clear.
   double chromeBottom(EdgeInsets padding) => switch (chrome) {
-    WebChrome.bar => leadingAtBottom ? padding.top : padding.top + WebChromeMetrics.barHeight,
+    WebChrome.bar => webHome ? padding.top : padding.top + WebChromeMetrics.barHeight,
     WebChrome.seat => padding.top + WebChromeMetrics.seatTop + WebChromeMetrics.seatButton,
     WebChrome.inline => padding.top + WebChromeMetrics.inlineTop + WebChromeMetrics.button,
     WebChrome.side => padding.top + band,
@@ -466,7 +445,7 @@ class WebPageInsets {
     // layout puts its seat, so a build that lays the seat out differently is
     // left exactly as it is (the handle then floats over the page, as before)
     // instead of pulling the seat to a place of the app's choosing.
-    final seat = chrome == WebChrome.seat && !leadingAtBottom
+    final seat = chrome == WebChrome.seat && !webHome
         ? ':root:root [data-slot="root"]>[class*="_frame"][data-sidebar-drawer]'
               '{--dsh-frame-leading-clearance:${px(WebChromeMetrics.seatClearance)}!important}'
               ':root:root [data-slot="root"]>[class*="_frame"][data-sidebar-drawer]>[data-shell-leading]'
@@ -479,14 +458,10 @@ class WebPageInsets {
       '--dsh-app-inset-bottom:${px(bottom)}',
       '--dsh-app-inset-left:${px(left)}',
       '--dsh-app-inset-right:${px(right)}',
-      if (leadingAtBottom) ...[
-        '--dsh-app-control-height:${px(WebBottomHandle.height)}',
-        '--dsh-app-safe-top:${px(chrome == WebChrome.side ? status : rootTop)}',
-        // The system's own bottom inset (gesture bar): the native row's height
-        // is added back because [bottom] already has the row's empty top taken
-        // off (WebBottomHandle.pageOverlap). Lite pages that own no composer
-        // padding end there, not at the very edge of the screen.
-        '--dsh-app-safe-bottom:${px(keyboard > 0 ? keyboard : math.max(0.0, bottom - WebBottomHandle.height + WebBottomHandle.pageOverlap))}',
+      if (webHome) ...[
+        '--dsh-app-safe-top:${px(rootTop)}',
+        '--dsh-app-safe-bottom:${px(keyboard > 0 ? keyboard : bottom)}',
+        '--dsh-app-control-height:0px',
       ],
       '--dsh-app-lead:${px(lead)}',
       '--dsh-app-lead-h:${px(leadHeight)}',
@@ -528,7 +503,7 @@ class WebPageInsets {
       // A document on its way out (a hop's load) has none: the next load
       // gets these.
       '  if (!html) return;',
-      if (leadingAtBottom) "  html.setAttribute('data-dsh-app-lite', '');",
+      if (webHome) "  html.setAttribute('data-dsh-app-lite', '');",
       if (layout.isEmpty)
         "  if (html.hasAttribute('data-dsh-app-layout')) html.removeAttribute('data-dsh-app-layout');"
       else
@@ -552,11 +527,7 @@ class WebPageInsets {
       "    ? vars + '#root{position:fixed!important;top:${px(rootTop)}!important;bottom:${px(rootBottom)}!important;"
           "left:${px(left)}!important;right:${px(right)}!important;height:auto!important;min-height:0!important;margin:0!important}"
           "html,body{overflow:hidden!important;overscroll-behavior:none!important}'",
-      // The page's own bottom inset. A page with #root is DSH Web: its composer
-      // keeps its own padding under the card, so [bottom] (already less the
-      // native row's empty top) is right. A page without #root (a LAN PIN form)
-      // has no such padding: it keeps clear of the whole native row.
-      "    : vars + 'body{padding-top:${px(rootTop)}!important;padding-bottom:${px(bottom + (leadingAtBottom ? WebBottomHandle.pageOverlap : 0))}!important;box-sizing:border-box}');",
+      "    : vars + 'body{padding-top:${px(rootTop)}!important;padding-bottom:${px(bottom)}!important;box-sizing:border-box}');",
       "  sheet('dsh-app-keyboard', root ? ${jsonEncode(typing)} : '');",
       // The seat is the app's own: only with the official layout chosen.
       "  sheet('dsh-app-seat', root ? ${jsonEncode(seat)} : '');",
@@ -594,7 +565,7 @@ class WebPageInsets {
       other.frameBottom == frameBottom &&
       other.keyboard == keyboard &&
       other.compact == compact &&
-      other.leadingAtBottom == leadingAtBottom;
+      other.webHome == webHome;
 
   @override
   int get hashCode => Object.hash(
@@ -612,7 +583,7 @@ class WebPageInsets {
     frameBottom,
     keyboard,
     compact,
-    leadingAtBottom,
+    webHome,
   );
 }
 
@@ -716,7 +687,7 @@ class _WebViewPageState extends State<WebViewPage> {
   int _settingsEpoch = 0;
   bool _settingsBusy = false;
   Route<void>? _settingsRoute;
-  bool get _localSettingsEnabled => widget.dshWeb && !widget.computerWeb;
+  bool get _localSettingsEnabled => widget.dshWeb;
   bool _loading = true;
   bool _loadingCoverVisible = true;
   String? _error;
@@ -760,8 +731,6 @@ class _WebViewPageState extends State<WebViewPage> {
     _error = null;
     _appliedInsets = null;
     _sidebarOpen = false;
-    _modalOpen = false;
-    _loginPage = false;
     unawaited(_setUp(controller));
   }
 
@@ -785,8 +754,6 @@ class _WebViewPageState extends State<WebViewPage> {
                 _loading = true;
                 _loadingCoverVisible = true;
                 _error = null;
-                _modalOpen = false;
-                _loginPage = false;
               });
             },
             onPageFinished: (_) {
@@ -799,9 +766,7 @@ class _WebViewPageState extends State<WebViewPage> {
               if (widget.dshWeb) unawaited(_injectBackBridge());
               if (widget.dshWeb) unawaited(_injectOpenBridge());
               if (widget.dshWeb) unawaited(_injectSidebarBridge());
-              if (widget.computerWeb) unawaited(_injectLoginLayout());
-              if (widget._watchModal) {
-                unawaited(_injectModalBridge());
+              if (widget._watchAppearance) {
                 unawaited(_injectAppearanceBridge());
                 unawaited(_injectHeaderMenus());
               }
@@ -847,14 +812,12 @@ class _WebViewPageState extends State<WebViewPage> {
         // Whether DSH Web's own sidebar drawer covers the page (the seat
         // marker steps aside while it does).
         if (widget.dshWeb) controller.addJavaScriptChannel('DshAppSidebar', onMessageReceived: _onSidebar),
-        if (widget.computerWeb) controller.addJavaScriptChannel('DshAppLogin', onMessageReceived: _onLoginState),
         if (_guestReadable)
           controller.addJavaScriptChannel(
             'DshAppSessionDelete',
             onMessageReceived: (message) => unawaited(_onSessionDelete(controller, message)),
           ),
-        if (widget._watchModal) controller.addJavaScriptChannel('DshAppModal', onMessageReceived: _onModal),
-        if (widget._watchModal)
+        if (widget._watchAppearance)
           controller.addJavaScriptChannel(
             'DshAppAppearance',
             onMessageReceived: (message) {
@@ -873,9 +836,11 @@ class _WebViewPageState extends State<WebViewPage> {
     if (!mounted || controller != _controller) return;
     if (_localSettingsEnabled) {
       // Before the official client boots: only its current-selection key becomes
-      // document-local. Cookies, drafts, history and computer pages stay intact.
-      final script = _sources['session_policy'] ??=
-          await rootBundle.loadString('assets/web/dsh_web_session_policy.js', cache: false);
+      // document-local. Cookies, drafts and history stay intact.
+      final script = _sources['session_policy'] ??= await rootBundle.loadString(
+        'assets/web/dsh_web_session_policy.js',
+        cache: false,
+      );
       await _guard.installSessionPolicy(widget.url, script);
       if (!mounted || controller != _controller) return;
     }
@@ -898,8 +863,10 @@ class _WebViewPageState extends State<WebViewPage> {
       }
       final random = math.Random.secure();
       final nonce = base64UrlEncode(List<int>.generate(24, (_) => random.nextInt(256)));
-      final source = await _source('settings_document',
-          () => rootBundle.loadString('assets/web/dsh_web_settings_document.js', cache: false));
+      final source = await _source(
+        'settings_document',
+        () => rootBundle.loadString('assets/web/dsh_web_settings_document.js', cache: false),
+      );
       if (!mounted || controller != _controller || epoch != _settingsEpoch) return;
       _settingsNonce = nonce;
       await controller.runJavaScript(source.replaceFirst('__DSH_SETTINGS_DOCUMENT_NONCE__', jsonEncode(nonce)));
@@ -976,7 +943,6 @@ class _WebViewPageState extends State<WebViewPage> {
       _gone = true;
       _loading = false;
       _loadingCoverVisible = false;
-      _modalOpen = false;
     });
     // The dead WebView leaves the tree this frame; then it is destroyed.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1012,10 +978,8 @@ class _WebViewPageState extends State<WebViewPage> {
   /// `dsh/runtime`: an override lives in the guest, so the Dart side cannot read it.
   static const _runtime = MethodChannel('dsh/runtime');
 
-  /// Whether this page may read the guest at all. A computer page talks to a
-  /// remote engine and must never reach for the phone's runtime, which is also
-  /// why its settings document is off (see [_localSettingsEnabled]).
-  bool get _guestReadable => widget.dshWeb && !widget.computerWeb;
+  /// Only the local official webpage can read guest bridge overrides.
+  bool get _guestReadable => widget.dshWeb;
 
   /// A user-written `$DSH_HOME/dsh-app/web/<key>.js`, when the runtime has one.
   /// Null on any failure: a broken override must not cost the bundled bridge.
@@ -1097,34 +1061,8 @@ class _WebViewPageState extends State<WebViewPage> {
     }
   }
 
-  /// The computer Host's anonymous login page reports itself so the app can
-  /// provide a native way back; it also fits the page to one screen.
-  Future<void> _injectLoginLayout() async {
-    final controller = _controller;
-    try {
-      // The native back pill sits in the top safe area. The page's own login
-      // CSS centers its card vertically; align the fitted card below the pill
-      // so a short login form starts at the top instead of leaving a huge gap.
-      final topInset = MediaQuery.maybePaddingOf(context)?.top ?? 0;
-      final source = await _source(
-        'login_layout',
-        () => rootBundle.loadString('assets/web/dsh_web_login.js', cache: false),
-      );
-      final script = source.replaceAll('__DSH_LOGIN_TOP__', topInset.toStringAsFixed(2));
-      if (mounted && controller == _controller) await controller.runJavaScript(script);
-    } catch (_) {
-      // An error or non-DSH page has no login DOM; the next load retries.
-    }
-  }
-
-  void _onLoginState(JavaScriptMessage message) {
-    final login = message.message == 'login';
-    if (mounted && login != _loginPage) setState(() => _loginPage = login);
-  }
-
   /// Forces one fresh sidebar report (`assets/web/dsh_web_sidebar.js`). A
-  /// missed change used to leave the whale up over an open drawer: the bridge
-  /// reports changes, this is the re-check after a load, a resume or a toggle.
+  /// secondary page's back control follows the state after a load or resume.
   Future<void> _syncSidebar() async {
     final controller = _controller;
     try {
@@ -1139,22 +1077,6 @@ class _WebViewPageState extends State<WebViewPage> {
   void _onSidebar(JavaScriptMessage message) {
     final open = message.message == 'open';
     if (open != _sidebarOpen && mounted) setState(() => _sidebarOpen = open);
-  }
-
-  /// A visible webpage dialog owns the entire touch surface in Lite. Keep the
-  /// page's insets unchanged while native controls step aside.
-  bool _modalOpen = false;
-  bool _loginPage = false;
-
-  Future<String> _modalBridge() =>
-      _source('modal', () => rootBundle.loadString('assets/web/dsh_web_modal.js', cache: false));
-
-  Future<void> _injectModalBridge() async {
-    try {
-      await _controller.runJavaScript(await _modalBridge());
-    } catch (_) {
-      // A navigating or failed document gets the bridge on its next load.
-    }
   }
 
   Future<void> _injectAppearanceBridge() async {
@@ -1181,12 +1103,6 @@ class _WebViewPageState extends State<WebViewPage> {
     } catch (_) {
       // The next document reattaches its menu layout observer.
     }
-  }
-
-  void _onModal(JavaScriptMessage message) {
-    if (!widget._watchModal || _gone || (message.message != 'open' && message.message != 'closed')) return;
-    final open = message.message == 'open';
-    if (mounted && open != _modalOpen) setState(() => _modalOpen = open);
   }
 
   /// Session tracking (`assets/web/dsh_web_state.js`).
@@ -1236,7 +1152,9 @@ class _WebViewPageState extends State<WebViewPage> {
     final answer = await LocalSessionDeletion(channel: _runtime).delete(sessionId);
     if (!mounted || controller != _controller) return;
     try {
-      await controller.runJavaScript('window.__dshAppSessionDeleted && window.__dshAppSessionDeleted(${jsonEncode(answer)})');
+      await controller.runJavaScript(
+        'window.__dshAppSessionDeleted && window.__dshAppSessionDeleted(${jsonEncode(answer)})',
+      );
     } catch (_) {
       // The page is gone; the Session is still deleted.
     }
@@ -1339,8 +1257,7 @@ class _WebViewPageState extends State<WebViewPage> {
         'font-style:normal;font-display:swap;'
         'src:url(data:font/ttf;base64,${base64Encode(font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes))}) format("truetype")}\n';
     final css = fontFace + await rootBundle.loadString('assets/web/dsh_web_phone.css', cache: false);
-    final js = await _source('phone',
-        () => rootBundle.loadString('assets/web/dsh_web_phone.js', cache: false));
+    final js = await _source('phone', () => rootBundle.loadString('assets/web/dsh_web_phone.js', cache: false));
     return [
       '(function () {',
       "  var s = document.getElementById('dsh-app-phone');",
@@ -1363,7 +1280,7 @@ class _WebViewPageState extends State<WebViewPage> {
     if (_gone) return;
     unawaited(_controller.runJavaScript('window.__dshApp && window.__dshApp.toggleSidebar()').catchError((_) {}));
     // The drawer slides for ~320ms and its own toggle may run late; one
-    // re-check after it settles keeps the whale in step even if the page's
+    // re-check after it settles keeps the back control in step even if the page's
     // observer missed the attribute change.
     unawaited(
       Future<void>.delayed(const Duration(milliseconds: 420), () {
@@ -1424,25 +1341,12 @@ class _WebViewPageState extends State<WebViewPage> {
     isActive: () => mounted,
   );
 
-  Future<void> _back() async {
-    // The Host's anonymous login page has no app-level in-page back target.
-    // Leave it through the connection chooser instead of treating the
-    // root computer WebView as a place where Back exits the app.
-    if (_loginPage && widget.onLoginBack != null) {
-      widget.onLoginBack!();
-      return;
-    }
-    await _backs.press();
-  }
+  Future<void> _back() => _backs.press();
 
   /// Off the page, or (as the app's home) out of the app.
   Future<void> _leave() async {
     if (!mounted) return;
     if (widget.root) {
-      if (_loginPage && widget.onLoginBack != null) {
-        widget.onLoginBack!();
-        return;
-      }
       await SystemNavigator.pop();
     } else {
       Navigator.of(context).pop();
@@ -1471,7 +1375,7 @@ class _WebViewPageState extends State<WebViewPage> {
       keyboard: keyboard,
       dshWeb: widget.dshWeb,
       adapt: widget._adapt,
-      leadingAtBottom: widget._bottomLeading,
+      webHome: widget._webHome,
     );
     // DSH Web lifts its root above the keyboard; other pages shrink above it.
     final shrink = widget.dshWeb ? 0.0 : keyboard;
@@ -1553,11 +1457,7 @@ class _WebViewPageState extends State<WebViewPage> {
                         padding.right,
                         insets.layerBottom + shrink,
                       ),
-                      child: _LoadError(
-                        detail: error,
-                        computerWeb: widget.computerWeb,
-                        onRetry: () => unawaited(_controller.loadRequest(widget.url)),
-                      ),
+                      child: _LoadError(detail: error, onRetry: () => unawaited(_controller.loadRequest(widget.url))),
                     ),
                   ),
                 ),
@@ -1582,53 +1482,13 @@ class _WebViewPageState extends State<WebViewPage> {
                     ),
                   ),
                 ),
-              if (!_modalOpen && !widget._bottomLeading)
+              if (!widget._webHome)
                 switch (insets.chrome) {
                   WebChrome.seat => _seatControls(padding),
                   WebChrome.inline => _inlineControls(padding, hidden: insets.compact),
                   WebChrome.side => _sideControls(padding),
                   WebChrome.bar => _bar(context, padding),
                 },
-              if (!_modalOpen && widget._bottomLeading && media.viewInsets.bottom == 0 && keyboard == 0)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: WebBottomHandle(
-                    key: const ValueKey('web-controls-bottom'),
-                    handle: (size) => WebHandleButton(
-                      size: size,
-                      visualOffset: WebBottomHandle.contentOffset,
-                      onSidebar: _loading || _error != null || _gone ? null : _toggleSidebar,
-                    ),
-                    background: bg,
-                  ),
-                ),
-              if (widget.computerWeb &&
-                  _loginPage &&
-                  !_loading &&
-                  _error == null &&
-                  widget.onLoginBack != null)
-                Positioned(
-                  left: padding.left + 12,
-                  top: padding.top + 6,
-                  child: GlassSurface(
-                    tier: GlassTier.chrome,
-                    stadium: true,
-                    child: TextButton.icon(
-                      key: const ValueKey('web-login-back'),
-                      onPressed: widget.onLoginBack,
-                      icon: const Icon(AppIcons.back, size: 18),
-                      label: Text(context.l10n.commonBack),
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        minimumSize: const Size(0, 36),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1677,7 +1537,8 @@ class _WebViewPageState extends State<WebViewPage> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!widget._bottomLeading) ...[_leading(WebChromeMetrics.button), const SizedBox(width: 8)],
+              _leading(WebChromeMetrics.button),
+              const SizedBox(width: 8),
               GlassIconButton(
                 icon: AppIcons.menu,
                 tooltip: context.l10n.webChatsWorkspaces,
@@ -1826,11 +1687,10 @@ class RendererGone extends StatelessWidget {
 /// The page didn't load: one line, one button, and the WebView's own
 /// error text behind 「详情」.
 class _LoadError extends StatefulWidget {
-  const _LoadError({required this.detail, required this.onRetry, this.computerWeb = false});
+  const _LoadError({required this.detail, required this.onRetry});
 
   final String detail;
   final VoidCallback onRetry;
-  final bool computerWeb;
 
   @override
   State<_LoadError> createState() => _LoadErrorState();
@@ -1851,7 +1711,7 @@ class _LoadErrorState extends State<_LoadError> {
             EmptyView(
               icon: AppIcons.offline,
               title: context.l10n.webPageNotOpened,
-              message: widget.computerWeb ? context.l10n.webComputerCheckConnection : context.l10n.webCheckConnection,
+              message: context.l10n.webCheckConnection,
               action: FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
                 onPressed: widget.onRetry,

@@ -1,6 +1,6 @@
 # Local runtime
 
-Selecting This phone starts the bundled official DeepSeek harness runtime and displays its webpage in the app. Follow the installation page on first use. The whale animation appears during startup and the initial webpage load.
+The phone shell starts the bundled official DeepSeek harness runtime and displays its webpage in the app. Follow the installation page on first use. The whale animation appears during startup and the initial webpage load.
 
 ## Automatic Root detection and PRoot fallback
 
@@ -13,13 +13,13 @@ Root has broader access; still check the target files and actions before running
 
 ## Profiles and data
 
-The official engine's HOME/profile holds account settings, providers, plugins and conversation data; workspace files live in their selected directories. Computer mode uses the computer's own HOME/profile and does not automatically synchronize phone records.
+The official engine's HOME/profile holds account settings, providers, plugins and conversation data; workspace files live in their selected directories.
 
 An isolated recovery profile differs from the normal profile. If a recovery environment was selected by a page or maintenance procedure, an absent list does not prove that original records were deleted. Return to the normal configuration and check before clearing anything.
 
 ## Dependencies, downloads and builds
 
-Local startup prepares `/root/.local/share/deepseek-harness/dependencies` and sets `$DSH_DEPENDENCY_ROOT` inside the phone's Linux environment. Normal and recovery profiles, Root and PRoot share the same persistent private directory; isolated settings do not create a second tool installation. Computer webpages do not use these phone environment variables. This directory explanation adds no buttons.
+Local startup prepares `/root/.local/share/deepseek-harness/dependencies` and sets `$DSH_DEPENDENCY_ROOT` inside the phone's Linux environment. Normal and recovery profiles, Root and PRoot share the same persistent private directory; isolated settings do not create a second tool installation. This directory explanation adds no buttons.
 
 All subdirectories below are inside `$DSH_DEPENDENCY_ROOT`:
 
@@ -87,4 +87,4 @@ Clearing app data, uninstalling the app or explicitly resetting an environment a
 
 ## Startup failure
 
-Use Retry after the error page appears. During ordinary waiting, repeatedly reopening the app is unnecessary. If failures persist, record the version, displayed error and startup mode; see [Troubleshooting](11-faq.md). Computer mode does not install the computer engine onto the phone; see [Web connections](05-web.md).
+Use Retry after the error page appears. During ordinary waiting, repeatedly reopening the app is unnecessary. If failures persist, record the version, displayed error and startup mode; see [Troubleshooting](11-faq.md).

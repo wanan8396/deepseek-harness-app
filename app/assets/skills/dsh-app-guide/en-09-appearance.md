@@ -4,9 +4,9 @@ DeepSeek harness retains the official webpage theme and functional layout, addin
 
 ## Web theme
 
-Use the theme, light/dark or language options offered in the current webpage's account menu or settings. These belong to the current engine or web context; a computer may look different from the phone.
+Use the theme, light/dark or language options offered in the current webpage's account menu or settings. These belong to the local engine or web context.
 
-The webpage theme also informs the shell's connection page, permission page and bottom controls so that their light/dark appearance stays coordinated. Before web readiness, the system or last-known theme may appear first and synchronize after loading.
+The webpage theme also informs the shell's permission page and other surfaces so that their light/dark appearance stays coordinated. Before web readiness, the system or last-known theme may appear first and synchronize after loading.
 
 The compact phone settings have no old wallpaper, six-color palette, picture shortcut or custom startup-video editor. Do not look for them using older screenshots.
 
@@ -21,6 +21,6 @@ Cold start, connection recovery, local-engine waiting and initial webpage loadin
 
 ## Layout and readability
 
-The bottom controls hide with the keyboard and return after it closes. The sidebar scrolls, and menus and dialogs should stay within usable screen space. Theme changes do not change the meaning of delete, send or permission actions.
+The top button and sidebar may be obscured while the keyboard is open and return after it closes. The sidebar scrolls, and menus and dialogs should stay within usable screen space. Theme changes do not change the meaning of delete, send or permission actions.
 
-For clipped menus, compressed text or mismatched light/dark colors, record orientation, font scaling, webpage version and the exact entry; see [Troubleshooting](11-faq.md). For the whale's function, see [Persistent controls](06-navigation.md).
+For clipped menus, compressed text or mismatched light/dark colors, record orientation, font scaling, webpage version and the exact entry; see [Troubleshooting](11-faq.md). For the top button and sidebar, see [Top button and sidebar](06-navigation.md).

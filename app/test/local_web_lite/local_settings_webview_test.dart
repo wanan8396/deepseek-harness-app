@@ -40,18 +40,12 @@ void main() {
   tearDown(
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
   );
-  Future<FakeWebViewController> open(WidgetTester tester, {bool computer = false}) async {
+  Future<FakeWebViewController> open(WidgetTester tester) async {
     final platform = FakeWebViewPlatform();
     WebViewPlatform.instance = platform;
     await tester.pumpWidget(
       testApp(
-        WebViewPage(
-          url: Uri.parse(computer ? 'http://192.0.2.10:3090/' : 'http://127.0.0.1:41234/'),
-          title: 'Fixture',
-          dshWeb: true,
-          computerWeb: computer,
-          root: true,
-        ),
+        WebViewPage(url: Uri.parse('http://127.0.0.1:41234/'), title: 'Fixture', dshWeb: true, root: true),
         overrides: ShellHarness().overrides,
       ),
     );
@@ -61,22 +55,16 @@ void main() {
     }
     final page = platform.controller;
     page.finish();
-    for (
-      var i = 0;
-      i < 100 && (!computer && !page.scripts.any((s) => s.contains('__dshSettingsDocumentDispose')));
-      i++
-    ) {
+    for (var i = 0; i < 100 && !page.scripts.any((s) => s.contains('__dshSettingsDocumentDispose')); i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump();
     }
-    if (!computer) {
-      expect(
-        page.scripts.any((s) => s.contains('__dshSettingsDocumentDispose')),
-        isTrue,
-        reason:
-            'Bridge initialization: phase=${status["phase"]}, generation=${status["generation"]}, calls=${calls.map((c) => c.method).toList()}, scripts=${page.scripts.length}',
-      );
-    }
+    expect(
+      page.scripts.any((s) => s.contains('__dshSettingsDocumentDispose')),
+      isTrue,
+      reason:
+          'Bridge initialization: phase=${status["phase"]}, generation=${status["generation"]}, calls=${calls.map((c) => c.method).toList()}, scripts=${page.scripts.length}',
+    );
     return page;
   }
 
@@ -91,8 +79,21 @@ void main() {
     }
   }
 
-  testWidgets('computer pages never register or request local configuration reads', (tester) async {
-    final page = await open(tester, computer: true);
+  testWidgets('a non-DSH page never registers or requests local configuration reads', (tester) async {
+    final platform = FakeWebViewPlatform();
+    WebViewPlatform.instance = platform;
+    await tester.pumpWidget(
+      testApp(
+        WebViewPage(url: Uri.parse('https://example.com/'), title: 'Fixture'),
+        overrides: ShellHarness().overrides,
+      ),
+    );
+    for (var i = 0; i < 30 && (platform.controllers.isEmpty || platform.controller.loads.isEmpty); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    final page = platform.controller;
+    page.finish();
     await frames(tester);
     expect(page.channels, isNot(contains('DshAppSettingsDocument')));
     expect(calls, isEmpty);

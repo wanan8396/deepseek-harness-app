@@ -8,7 +8,6 @@ import '../notify/notify_channel.dart';
 import 'connection_state.dart';
 import 'host_ref.dart';
 import 'selection_state.dart';
-import 'web_connection_state.dart';
 
 export '../notify/chat_alerts.dart';
 export '../notify/notify_channel.dart';
@@ -168,8 +167,7 @@ NotifyPost postFor(ChatAlert alert) => NotifyPost(
   fullText: alert.fullText,
 );
 
-/// Owns one alert tracker for the local official engine. Computer pages have
-/// their own web behavior and never attach a native client or phone alerts.
+/// Owns one alert tracker for the local official engine.
 class ChatAlertsController extends Notifier<ChatAlert?> {
   HostConnection? _connection;
   HostAlertTracker? _tracker;
@@ -178,11 +176,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
 
   NotifyChannel get _channel => ref.read(notifyChannelProvider);
   ChatAlert? get _banner => _built ? state : null;
-
-  bool get _localAlertsEnabled {
-    final destination = ref.read(webConnectionProvider);
-    return destination.loaded && destination.mode == WebConnectionMode.local;
-  }
 
   set _banner(ChatAlert? value) {
     if (_built) state = value;
@@ -205,15 +198,8 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       _connection = null;
     });
     ref.listen(localConnectionProvider, (_, next) {
-      _attach(_localAlertsEnabled ? next.value : null);
+      _attach(next.value);
     }, fireImmediately: true);
-    ref.listen(webConnectionProvider.select((s) => (s.loaded, s.mode)), (_, _) {
-      _attach(_localAlertsEnabled ? ref.read(localConnectionProvider).value : null);
-      if (!_localAlertsEnabled) {
-        _banner = null;
-        unawaited(_channel.cancelAll());
-      }
-    });
     ref.listen(viewedChatProvider, (_, viewed) {
       if (viewed != null) _clearSessionNotifications(viewed.sessionId);
     }, fireImmediately: true);
@@ -241,7 +227,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   }
 
   Future<NotifyActionResult> respondAction(NotifyAction action) async {
-    if (!_localAlertsEnabled) return NotifyActionResult.failed;
     final connection = _connection;
     final tracker = _tracker;
     if (connection == null || tracker == null || !tracker.source.connected) return NotifyActionResult.failed;
@@ -266,7 +251,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     if (connection == null) return;
     final timing = ref.read(alertTimingProvider);
     late final HostAlertTracker tracker;
-    bool attached() => ref.mounted && _localAlertsEnabled && identical(_tracker, tracker);
+    bool attached() => ref.mounted && identical(_tracker, tracker);
     tracker = HostAlertTracker(
       host: HostRef.local,
       source: ref.read(alertSourceFactoryProvider)(connection),
@@ -290,7 +275,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   }
 
   void _deliver(ChatAlert alert) {
-    if (!_localAlertsEnabled) return;
     switch (deliveryFor(
       alert,
       prefs: ref.read(notifyPrefsProvider),

@@ -42,7 +42,11 @@ internal object NativeRootRepair {
     }
 
     fun tryRepair(root: File, uid: Int, gid: Int): Boolean {
-        if (!available) return false
+        if (!available) {
+            android.util.Log.i("DSH-RootCleanup", "ownership backend=kotlin")
+            return false
+        }
+        android.util.Log.i("DSH-RootCleanup", "ownership backend=native")
         // No fallback after entering the native walker: any traversal/write error blocks startup.
         repairTree(root.absolutePath, uid, gid)
         return true

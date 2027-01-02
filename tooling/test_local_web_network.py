@@ -1,4 +1,4 @@
-"""Regression for the HTTP LAN URLs produced by the desktop QR plugin."""
+"""The only cleartext connection in the shell is the loopback engine."""
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
@@ -8,11 +8,14 @@ SOURCE = ROOT / 'app/android/app/src'
 
 
 class LocalWebNetworkTest(unittest.TestCase):
-    def test_lite_allows_user_selected_http_lan_origins(self):
+    def test_lite_allows_http_only_for_the_local_engine(self):
         tree = ET.parse(SOURCE/'main/res/xml/network_security_config.xml')
         base = tree.find('base-config')
         self.assertIsNotNone(base)
-        self.assertEqual(base.get('cleartextTrafficPermitted'), 'true')
+        self.assertEqual(base.get('cleartextTrafficPermitted'), 'false')
+        allowed = tree.findall('domain-config[@cleartextTrafficPermitted="true"]/domain')
+        self.assertEqual({d.text for d in allowed}, {'127.0.0.1', 'localhost'})
+        self.assertTrue(all(d.get('includeSubdomains') != 'true' for d in allowed))
 
     def test_single_network_policy_has_no_retired_variant_override(self):
         self.assertFalse((SOURCE/'localWebLite/res/xml/network_security_config.xml').exists())

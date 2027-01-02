@@ -12,31 +12,11 @@ class LiteAppLifecycleTest {
     }
 
     @Test fun localLiteStartsOnEachIdleEntryButNotDuringAnotherTransition() {
-        assertTrue(LaunchStart.shouldStartLite(false, "installed"))
-        assertTrue(LaunchStart.shouldStartLite(false, "error"))
+        assertTrue(LaunchStart.shouldStartLite("installed"))
+        assertTrue(LaunchStart.shouldStartLite("error"))
         for (phase in listOf(null, "notInstalled", "installing", "starting", "running", "stopping")) {
-            assertFalse(LaunchStart.shouldStartLite(false, phase))
+            assertFalse(LaunchStart.shouldStartLite(phase))
         }
-        // There is deliberately no old auto_start_local preference in this decision.
-        for (phase in RuntimeController.Phase.entries) {
-            assertFalse(LaunchStart.shouldStartLite(true, phase.wire))
-        }
-    }
-
-    @Test fun computerModeReadsOnlyTheNonSecretModeField() {
-        assertTrue(LaunchStart.isComputerConnection("""{"mode":"computer","selectedId":"test"}"""))
-        assertFalse(LaunchStart.isComputerConnection("""{"mode":"local"}"""))
-        assertFalse(LaunchStart.isComputerConnection("""{"records":[{"mode":"computer"}]}"""))
-        assertFalse(LaunchStart.isComputerConnection(null))
-        assertFalse(LaunchStart.isComputerConnection("invalid"))
-        assertFalse(LaunchStart.isComputerConnection("[]"))
-    }
-
-    @Test fun exitAndComputerModePreventLateStarts() {
-        assertTrue(LaunchStart.shouldAllowLocalRuntime(true, false))
-        assertFalse(LaunchStart.shouldAllowLocalRuntime(false, false))
-        assertFalse(LaunchStart.shouldAllowLocalRuntime(true, true))
-        assertFalse(LaunchStart.shouldAllowLocalRuntime(false, true))
     }
 
     @Test fun productionCallbacksKeepPauseSeparateFromExitAndUseTheManagedStop() {
@@ -59,11 +39,12 @@ class LiteAppLifecycleTest {
         assertFalse(stop.contains("kill"))
 
         val launch = File(source, "runtime/LaunchStart.kt").readText()
-        assertTrue(launch.contains("flutter.web_connection.v1"))
+        assertFalse(launch.contains("flutter.web_connection.v1"))
+        assertTrue(launch.substringAfter("fun cancelLiteStart()").contains("liteAppOpen = false"))
         assertTrue(launch.contains("if (generation != liteGeneration || !live()) return@post"))
         assertTrue(launch.contains("controller.addSink(sink)"))
         assertTrue(launch.contains("controller.removeSink(sink)"))
         val runtime = File(source, "runtime/RuntimeController.kt").readText()
-        assertEquals(2, Regex("!LaunchStart\\.localRuntimeAllowed\\(app\\)").findAll(runtime).count())
+        assertEquals(2, Regex("!LaunchStart\\.liteAppOpen").findAll(runtime).count())
     }
 }

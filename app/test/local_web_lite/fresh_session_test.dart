@@ -74,7 +74,12 @@ void main() {
     WebViewPlatform.instance = platform;
     final link = DshWebLink();
     await link.open(const DshWebTarget(sessionId: 'notification-target'));
-    await tester.pumpWidget(testApp(LocalWebScreen(link: link), overrides: ShellHarness(runtime: _Runtime.new).overrides));
+    await tester.pumpWidget(
+      testApp(
+        LocalWebScreen(link: link),
+        overrides: ShellHarness(runtime: _Runtime.new).overrides,
+      ),
+    );
     await _loaded(tester, platform.controllers.single);
     final opens = platform.controllers.single.scripts.where((s) => s.startsWith('window.__dshAppOpen &&'));
     expect(opens, hasLength(1));
@@ -86,29 +91,15 @@ void main() {
     usePhoneView(tester);
     final platform = FakeWebViewPlatform();
     WebViewPlatform.instance = platform;
-    await tester.pumpWidget(testApp(
-      const LocalWebScreen(target: DshWebTarget(sessionId: 'chosen-history')),
-      overrides: ShellHarness(runtime: _Runtime.new).overrides,
-    ));
+    await tester.pumpWidget(
+      testApp(
+        const LocalWebScreen(target: DshWebTarget(sessionId: 'chosen-history')),
+        overrides: ShellHarness(runtime: _Runtime.new).overrides,
+      ),
+    );
     await _loaded(tester, platform.controllers.single);
     final opens = platform.controllers.single.scripts.where((s) => s.startsWith('window.__dshAppOpen &&'));
     expect(opens, hasLength(1));
     expect(opens.single, contains('chosen-history'));
-  });
-
-  testWidgets('computer page retains its own startup and storage policy', (tester) async {
-    usePhoneView(tester);
-    final platform = FakeWebViewPlatform();
-    final bridge = FakeNativeWebViewPlatform();
-    final original = native.WebViewPlatform.instance;
-    native.WebViewPlatform.instance = bridge;
-    addTearDown(() => native.WebViewPlatform.instance = original);
-    WebViewPlatform.instance = platform;
-    await tester.pumpWidget(testApp(WebViewPage(
-      url: Uri.parse('https://computer.example/'), title: 'Computer', dshWeb: true, computerWeb: true,
-    )));
-    await _loaded(tester, platform.controllers.single);
-    expect(bridge.sessionPolicies, isEmpty);
-    expect(platform.controllers.single.scripts.where((s) => s.startsWith('window.__dshAppOpen &&')), isEmpty);
   });
 }

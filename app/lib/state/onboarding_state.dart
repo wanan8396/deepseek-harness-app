@@ -3,37 +3,47 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// First-run flags that outlive a single launch.
 ///
-/// - [welcomeSeen]: the user tapped "开始" once. If the process dies mid-unpack, the
-///   next launch resumes at the setup screen instead of showing the welcome again.
+/// - [welcomeSeen]: retired preference retained without acting on it.
 /// - [keySkipped]: the user chose "稍后设置" on the API key step. We don't nag on
 ///   every launch after that (they may have configured the key inside DSH's own
 ///   Web UI); settings shows the key as missing instead.
-/// - [localDeclined]: the app runs without the on-device runtime: first run
-///   went to a remote host instead (「远程主机」), or it was uninstalled in
-///   settings. A launch without the runtime then goes straight home; any
-///   install clears it.
-/// - [setupStep]: first run picked 「本机」 and is setting up while the runtime
-///   unpacks; the page to come back to after the app was killed. Cleared once
-///   first run reaches home (or goes to a remote host instead).
+/// - [localDeclined]: retired preference retained without acting on it.
+/// - [accessComplete]: the phone shell's first-run permission check finished
+///   and was saved. It prevents presenting the same first-run flow again.
+/// - [setupStep]: first run is setting up while the runtime unpacks; the page
+///   to come back to after the app was killed. Cleared once first run reaches
+///   home, after the completion is persisted.
 class OnboardingPrefs {
   const OnboardingPrefs({
     this.loaded = false,
     this.welcomeSeen = false,
     this.keySkipped = false,
     this.localDeclined = false,
+    this.accessComplete = false,
     this.setupStep,
   });
+
+  OnboardingPrefs withAccessComplete() => OnboardingPrefs(
+    loaded: loaded,
+    welcomeSeen: welcomeSeen,
+    keySkipped: keySkipped,
+    localDeclined: localDeclined,
+    accessComplete: true,
+    setupStep: setupStep,
+  );
 
   final bool loaded;
   final bool welcomeSeen;
   final bool keySkipped;
   final bool localDeclined;
+  final bool accessComplete;
   final SetupStep? setupStep;
 
   OnboardingPrefs copyWith({
     bool? welcomeSeen,
     bool? keySkipped,
     bool? localDeclined,
+    bool? accessComplete,
     SetupStep? setupStep,
     bool clearSetupStep = false,
   }) => OnboardingPrefs(
@@ -41,6 +51,7 @@ class OnboardingPrefs {
     welcomeSeen: welcomeSeen ?? this.welcomeSeen,
     keySkipped: keySkipped ?? this.keySkipped,
     localDeclined: localDeclined ?? this.localDeclined,
+    accessComplete: accessComplete ?? this.accessComplete,
     setupStep: clearSetupStep ? null : (setupStep ?? this.setupStep),
   );
 }
@@ -48,30 +59,41 @@ class OnboardingPrefs {
 /// The first-run pages that run while the runtime unpacks
 /// (docs/design/onboarding-parallel-setup.md), in order.
 enum SetupStep {
-  /// 选择外观.
-  appearance,
-
   /// 当前手机壳所需的文件、通知与后台权限。
   access,
-
-  /// 连接 DeepSeek.
-  connect,
 
   /// Everything set; waiting for the unpack to finish.
   finishing;
 
-  static SetupStep? parse(String? wire) => SetupStep.values.asNameMap()[wire];
+  static SetupStep? parse(String? wire) => switch (wire) {
+    'appearance' || 'access' => SetupStep.access,
+    'connect' || 'finishing' => SetupStep.finishing,
+    _ => null,
+  };
 }
 
 class OnboardingPrefsController extends Notifier<OnboardingPrefs> {
+  Future<void> _mutating = Future<void>.value();
+  late final Future<void> _loaded;
+
+  Future<void> _mutate(Future<void> Function() operation) {
+    final next = _mutating.then((_) async {
+      await _loaded;
+      if (ref.mounted) await operation();
+    });
+    _mutating = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return next;
+  }
+
   static const _welcomeKey = 'onboarding_welcome_seen';
   static const _skippedKey = 'onboarding_key_skipped';
   static const _declinedKey = 'onboarding_local_declined';
+  static const _accessCompleteKey = 'onboarding_access_complete';
   static const _setupStepKey = 'onboarding_setup_step';
 
   @override
   OnboardingPrefs build() {
-    _load();
+    _loaded = _load();
     return const OnboardingPrefs();
   }
 
@@ -84,6 +106,7 @@ class OnboardingPrefsController extends Notifier<OnboardingPrefs> {
         welcomeSeen: prefs.getBool(_welcomeKey) ?? false,
         keySkipped: prefs.getBool(_skippedKey) ?? false,
         localDeclined: prefs.getBool(_declinedKey) ?? false,
+        accessComplete: prefs.getBool(_accessCompleteKey) ?? false,
         setupStep: SetupStep.parse(prefs.getString(_setupStepKey)),
       );
     } catch (_) {
@@ -118,18 +141,45 @@ class OnboardingPrefsController extends Notifier<OnboardingPrefs> {
   }
 
   /// Where first run's set-up-while-unpacking stands; null when it is over.
-  Future<void> setSetupStep(SetupStep? step) async {
+  /// Throws if the persistent marker could not be updated.
+  Future<void> setSetupStep(SetupStep? step) => _mutate(() async {
     if (state.loaded && state.setupStep == step) return;
-    state = step == null ? state.copyWith(clearSetupStep: true) : state.copyWith(setupStep: step);
+    final prefs = await SharedPreferences.getInstance();
+    // A late request from an old permission page must not undo completion.
+    if (step == SetupStep.access && state.accessComplete) return;
+    final saved = step == null ? await prefs.remove(_setupStepKey) : await prefs.setString(_setupStepKey, step.name);
+    if (!saved) throw StateError('setup_step_save_failed');
+    if (ref.mounted) state = step == null ? state.copyWith(clearSetupStep: true) : state.copyWith(setupStep: step);
+  });
+
+  /// Save access completion first. For fresh installs, retain a finishing
+  /// marker even if the separate save after this one is interrupted.
+  Future<void> completeAccess({bool installedCurrent = false}) => _mutate(() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (step == null) {
-        await prefs.remove(_setupStepKey);
-      } else {
-        await prefs.setString(_setupStepKey, step.name);
+      if (!await prefs.setBool(_accessCompleteKey, true)) throw StateError('access_completion_save_failed');
+      final next = state.withAccessComplete();
+      if (ref.mounted) state = next;
+      if (!installedCurrent) {
+        if (!await prefs.setString(_setupStepKey, SetupStep.finishing.name)) {
+          throw StateError('access_setup_save_failed');
+        }
+        if (ref.mounted) state = state.copyWith(setupStep: SetupStep.finishing);
       }
-    } catch (_) {}
-  }
+    } catch (error) {
+      // A fresh install must not resume with neither the permission gate nor
+      // its in-flight marker after an interrupted save.
+      if (state.loaded && !state.accessComplete && state.setupStep != SetupStep.finishing) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          if (await prefs.setString(_setupStepKey, SetupStep.access.name) && ref.mounted) {
+            if (!state.accessComplete) state = state.copyWith(setupStep: SetupStep.access);
+          }
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  });
 }
 
 final onboardingPrefsProvider = NotifierProvider<OnboardingPrefsController, OnboardingPrefs>(

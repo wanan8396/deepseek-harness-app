@@ -11,7 +11,6 @@ import '../../state/engine_control.dart';
 import '../../state/settings_state.dart';
 import '../../state/web_appearance_state.dart';
 import '../onboarding/local_install.dart';
-import 'web_handle.dart';
 import 'startup_cover.dart';
 import 'web_target.dart';
 import 'web_view_page.dart';
@@ -22,15 +21,10 @@ Uri localWebUri(String baseUrl, String token) =>
 
 /// The official DSH webpage served by the phone's local engine.
 class LocalWebScreen extends ConsumerWidget {
-  const LocalWebScreen({super.key, this.target, this.handle, this.handleAtBottom = false, this.link, this.onSession});
+  const LocalWebScreen({super.key, this.target, this.link, this.onSession});
 
   /// Page to land on (a session, a panel, a settings section…).
   final DshWebTarget? target;
-
-  /// 网页模式: the page is the app's home; [handle] takes the back button's
-  /// seat (and a place in the engine page's bar while the engine is down).
-  final Widget Function(double size)? handle;
-  final bool handleAtBottom;
 
   /// See [WebViewPage.link] and [WebViewPage.onSession].
   final DshWebLink? link;
@@ -54,27 +48,9 @@ class LocalWebScreen extends ConsumerWidget {
         // Each new engine/WebView starts blank. Explicit notification/share
         // navigation still wins over this default in WebViewPage.
         openTarget: target ?? const DshWebTarget(newSession: true),
-        leading: handle,
-        leadingAtBottom: handleAtBottom,
-        root: handle != null,
+        root: true,
         link: link,
         onSession: onSession,
-      );
-    }
-    if (handleAtBottom && handle != null) {
-      // Same full viewport as the WebView: the original cover never shifts.
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          const _LiteWaiting(),
-          if (MediaQuery.viewInsetsOf(context).bottom == 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: WebBottomHandle(key: const ValueKey('web-controls-bottom'), handle: handle!),
-            ),
-        ],
       );
     }
     return const _LiteWaiting();

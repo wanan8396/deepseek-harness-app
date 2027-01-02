@@ -20,10 +20,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('apk', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--build-tools', type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     sdk = Path(os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT'])
-    tools = sdk / 'build-tools' / '35.0.0'
+    tools = args.build_tools or sdk / 'build-tools' / '35.0.0'
     aapt = tools / ('aapt2.exe' if os.name == 'nt' else 'aapt2')
     signer = tools / ('apksigner.bat' if os.name == 'nt' else 'apksigner')
     def run(*command):
@@ -40,9 +41,10 @@ def main():
     assert not any('0xffffffff' in line or 'true' in line.lower() for line in debug_lines), 'Debuggable APK'
     removed = ['PhoneA11yService', 'PhoneSelfCheckTargetActivity', 'ShizukuProvider',
                'CompanionWidgetProvider', 'PetOverlayService', 'android.permission.SYSTEM_ALERT_WINDOW',
-               'android.permission.WRITE_SECURE_SETTINGS', 'moe.shizuku.manager.permission.API_V23']
+               'android.permission.WRITE_SECURE_SETTINGS', 'moe.shizuku.manager.permission.API_V23',
+               'android.permission.CAMERA']
     assert not any(item in manifest for item in removed), 'Removed component returned'
-    assets = ['assets/web/dsh_web_phone.css', 'assets/web/dsh_web_phone.js', 'assets/web/dsh_web_modal.js',
+    assets = ['assets/web/dsh_web_phone.css', 'assets/web/dsh_web_phone.js',
               'assets/web/dsh_web_appearance.js', 'assets/web/dsh_web_header.js',
               'assets/web/dsh_web_sidebar.js', 'assets/branding/whale.png', 'assets/branding/wordmark.png',
               'assets/branding/startup-cover.gif']
@@ -52,6 +54,9 @@ def main():
         assert_retired_skill_assets_absent(names)
         assert 'lib/arm64-v8a/libapp.so' in names, 'Release AOT application library missing'
         assert 'assets/flutter_assets/kernel_blob.bin' not in names, 'Debug Dart kernel present'
+        for retired in ('dsh_web_modal.js', 'dsh_web_login.js'):
+            assert 'assets/flutter_assets/assets/web/' + retired not in names, 'Retired bridge returned'
+        assert not any('libbarhopper' in name for name in names), 'Retired scanner library returned'
         dex = b''.join(archive.read(name) for name in names if re.fullmatch(r'classes\d*\.dex', name))
         for entry in ('RootLaunchMain', 'RootNamespaceMain'):
             descriptor = ('Lapp/dsh/rootruntime/' + entry + ';').encode()
