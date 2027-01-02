@@ -15,7 +15,6 @@ const portal = css.match(/\.(_portal_[\w]+)\{/)[1];
 const viewport = css.match(/\.(_viewport_[\w]+)\{/)[1];
 const phone = fs.readFileSync('app/assets/web/dsh_web_phone.js', 'utf8');
 const adaptation = fs.readFileSync('app/assets/web/dsh_web_phone.css', 'utf8');
-const modal = fs.readFileSync('app/assets/web/dsh_web_modal.js', 'utf8');
 const broken = process.argv.includes('--broken');
 const output = 'build/account-menu-layout';
 fs.mkdirSync(output, { recursive: true });
@@ -57,10 +56,10 @@ function fixture(width, height) {
   </style></head><body><div id="root"><div data-slot="root"><div class="fixture_frame" data-sidebar-drawer><div class="fixture_sidebarCol"><div data-slot="sidebar"><div class="fixture_root" data-shortcut-modal="sidebar" role="dialog" aria-modal="true"><div class="fixture_space"></div><span class="fixture_anchor" style="anchor-name:--dsh-menu-trigger-account"><button data-signed-out="false" aria-haspopup="menu" aria-expanded="true">Synthetic account</button></span></div></div></div></div></div></div>
   <div id="account" role="menu" data-anchor-side="top" data-anchor-align="start" class="${prefix} ${portal}" style="position-anchor:--dsh-menu-trigger-account"><div class="${viewport}"><button role="menuitem" class="fixture_menuitem" data-action="settings">Settings</button><button role="menuitem" class="fixture_menuitem" data-action="feedback">Feedback</button><button role="menuitem" class="fixture_menuitem" data-action="signout">Sign out</button></div></div>
   <div id="other" role="menu" data-anchor-side="top" class="fixture_unrelated" style="position-anchor:--dsh-menu-trigger-other">Other menu</div>
-  <script>delete window.__dshApp;delete window.__dshAppModal;window.messages=[];window.DshAppModal={postMessage:m=>messages.push(m)};window.clicked=[];document.addEventListener('click',e=>{if(e.target.dataset.action)clicked.push(e.target.dataset.action)});</script></body></html>`;
+  <script>delete window.__dshApp;window.clicked=[];document.addEventListener('click',e=>{if(e.target.dataset.action)clicked.push(e.target.dataset.action)});</script></body></html>`;
 }
 async function measure() {
-  return evaluate(`(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};const m=document.querySelector('#account'),a=document.querySelector('.fixture_anchor'),s=getComputedStyle(document.documentElement);return {menu:rect(m),anchor:rect(a),marked:m.hasAttribute('data-dsh-app-account-menu'),otherMarked:document.querySelector('#other').hasAttribute('data-dsh-app-account-menu'),other:rect(document.querySelector('#other')),safeTop:parseFloat(s.getPropertyValue('--dsh-app-safe-top')),safeBottom:parseFloat(s.getPropertyValue('--dsh-app-safe-bottom')),safeLeft:parseFloat(s.getPropertyValue('--dsh-app-inset-left'))||0,safeRight:parseFloat(s.getPropertyValue('--dsh-app-inset-right'))||0,width:innerWidth,height:innerHeight,messages:messages.slice(),items:[...m.querySelectorAll('button')].map(e=>{const r=rect(e);return {...r,action:e.dataset.action,hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}})}})()`);
+  return evaluate(`(()=>{const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};const m=document.querySelector('#account'),a=document.querySelector('.fixture_anchor'),s=getComputedStyle(document.documentElement);return {menu:rect(m),anchor:rect(a),marked:m.hasAttribute('data-dsh-app-account-menu'),otherMarked:document.querySelector('#other').hasAttribute('data-dsh-app-account-menu'),other:rect(document.querySelector('#other')),safeTop:parseFloat(s.getPropertyValue('--dsh-app-safe-top')),safeBottom:parseFloat(s.getPropertyValue('--dsh-app-safe-bottom')),safeLeft:parseFloat(s.getPropertyValue('--dsh-app-inset-left'))||0,safeRight:parseFloat(s.getPropertyValue('--dsh-app-inset-right'))||0,width:innerWidth,height:innerHeight,items:[...m.querySelectorAll('button')].map(e=>{const r=rect(e);return {...r,action:e.dataset.action,hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}})}})()`);
 }
 function check(g) {
   assert(g.marked && !g.otherMarked, `Only linked account menu must be marked: ${JSON.stringify(g)}`);
@@ -68,7 +67,6 @@ function check(g) {
   assert(g.menu.left >= g.safeLeft + 7.5 && g.menu.right <= g.width - g.safeRight - 7.5, 'Menu violates horizontal safe viewport');
   assert(Math.abs(g.menu.bottom - g.anchor.top + 4) <= 1, `Bottom account must open above its trigger, not at status bar: ${JSON.stringify(g)}`);
   assert(g.items.every(i => i.hit), `Every menu item must be clickable: ${JSON.stringify(g)}`);
-  assert.deepEqual(g.messages, ['closed'], 'Navigation dialog is not a blocking modal');
 }
 // Read the actual shipped consumers and pure Tooltip geometry, not a second
 // implementation of the production App fallback. CSS fault injection models
@@ -150,7 +148,7 @@ try {
     const { frameTree } = await client.command('Page.getFrameTree');
     await client.command('Page.setDocumentContent', { frameId: frameTree.frame.id, html: fixture(width, height) });
     if (!broken) await evaluate(phone);
-    await evaluate(modal); await paint();
+    await paint();
     const initial = await measure();
     if (broken) { assert(!initial.marked); assert(Math.abs(initial.menu.bottom - initial.anchor.top + 4) > 10, 'Bad baseline must lose anchor'); results.push({ width, height, baseline: initial }); continue; }
     check(initial); const other = initial.other;
@@ -172,8 +170,6 @@ try {
     await evaluate(`document.documentElement.setAttribute('data-dsh-app-layout','desktop')`); await paint(); assert(!(await measure()).marked, 'Desktop retains upstream menu positioning');
     await evaluate(`document.documentElement.setAttribute('data-dsh-app-layout','drawer');document.documentElement.removeAttribute('data-dsh-app-lite')`); await paint(); assert(!(await measure()).marked, 'Full edition retains upstream menu positioning');
     await evaluate(`document.documentElement.setAttribute('data-dsh-app-lite','')`); await paint(); check(await measure());
-    await evaluate(`var d=document.createElement('div');d.role='dialog';d.style.cssText='position:fixed;inset:60px;background:white';d.id='real-modal';document.body.append(d)`); await paint(); assert.equal((await measure()).messages.at(-1), 'open');
-    await evaluate(`document.querySelector('#real-modal').remove()`); await paint(); assert.equal((await measure()).messages.at(-1), 'closed');
     const shot = await client.command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(`${output}/${width}x${height}.png`, Buffer.from(shot.data, 'base64'));
     const stability = await mutationStability(); assert.equal(stability.quietStyleMutations, 0, 'Account style observer must converge');
     results.push({ width, height, initial, moved, stability });

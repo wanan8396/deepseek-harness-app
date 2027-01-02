@@ -1,14 +1,14 @@
 # System permissions
 
-The DeepSeek harness phone shell runs on this phone only. File, notification and background permissions are completed on first installation and confirmed by Android. That flow does not repeat automatically later; to change permissions, use Android system settings. Normal local-engine starts check Root automatically, with no manual control on this page. Recovery mode skips the Root probe and uses PRoot.
+The DeepSeek harness phone shell runs on this phone only. File, notification and background permissions are completed on first installation. Detectable grants are confirmed by Android system state; manufacturer switches without a public query API require your inspection and explicit confirmation in the app. That flow does not repeat automatically later; to change permissions, use Android system settings. Normal local-engine starts check Root automatically, with no manual control on this page. Recovery mode skips the Root probe and uses PRoot.
 
 ## First installation
 
 The first installation shows the system permissions page to complete file, notification and background access:
 
 1. Tap a row's Turn on or View settings action to open the Android system page and allow the corresponding permission there. Some manufacturer background or auto-start switches must also be turned on and confirmed by you in system settings.
-2. When you return, the app re-reads detectable system state. Manufacturer switches that Android cannot be queried are settled only by your explicit confirmation in the system page; having visited them is not the same as enabling them.
-3. You can continue only after every required item is allowed or confirmed by the system. Completion is saved, so later launches do not automatically show this first-run permission flow again.
+2. When you return, the app re-reads detectable system state. For manufacturer switches that Android does not expose through a query API, inspect and enable the switch, then return to the app and explicitly confirm that item. Visiting settings is not the same as enabling a switch and is never recorded as a system grant.
+3. You can continue only after all required system grants are detected and any manufacturer items requiring manual confirmation are confirmed. Completion is saved, so later launches do not automatically show this first-run permission flow again.
 4. If a permission is turned off, the device changes or you need to adjust it, do not reinstall or clear data to trigger the flow again. Change it in Android system settings, then continue according to the page when you return to the app.
 
 ## Files

@@ -252,7 +252,7 @@ class RepositoryGuideTest(unittest.TestCase):
             text = page.read_text(encoding='utf-8')
             with self.subTest(page=page.relative_to(REPO)):
                 self.assertNotRegex(text, r'(?i)dsh[- ]go|dshgo://|1\.0\.15')
-                self.assertNotRegex(text, r'(?i)\b(?:DSH Remote|WebRTC|TURN|Relay|dsh-go-ui)\b')
+                self.assertNotRegex(text, r'(?i:\b(?:DSH Remote|WebRTC|Relay|dsh-go-ui)\b)|\bTURN\b')
                 self.assertNotIn('<!-- nav: commonSettings,hubSettingsPhoneControl', text)
 
     def test_both_languages_describe_current_lite_not_old_capabilities(self):
@@ -263,12 +263,12 @@ class RepositoryGuideTest(unittest.TestCase):
                 '02-models.md': ('官方网页设置', 'API Key', 'token', 'cookie'),
                 '03-engine-hosts.md': ('Root', 'PRoot', 'HOME/profile', '普通升级不是重置'),
                 '04-permissions.md': ('普通模式', '恢复模式', 'PRoot', '文件', '通知', '后台'),
-                '05-web.md': ('HTTP/HTTPS', '预览', '确认', '最近连接'),
-                '06-navigation.md': ('键盘', '侧栏', '鲸鱼'),
+                '05-web.md': ('首页始终使用手机本机', '没有本机/电脑入口', '以后启动不再自动重复权限办理'),
+                '06-navigation.md': ('键盘', '侧栏', '顶部左上角', '没有底部常驻入口'),
                 '07-sharing.md': ('不会因接收分享就自动发送', '16 MiB'),
                 '08-plugins.md': ('普通官方 Web 插件', '不依赖旧手机专用原生 SDK'),
                 '09-appearance.md': ('官方网页', '40 帧循环 GIF'),
-                '10-settings.md': ('本机', '连接电脑', '权限图标', '不是数据迁移'),
+                '10-settings.md': ('Android 系统设置', '首次新装', '保存记录', '没有本机/电脑入口', '只读查看页'),
                 '11-faq.md': ('重试', '后台', '浮层', '菜单'),
                 '12-automation.md': ('官方网页的自动化任务', '时区', '已排队消息不会因此撤回'),
             },
@@ -277,12 +277,12 @@ class RepositoryGuideTest(unittest.TestCase):
                 '02-models.md': ('official web settings', 'API key', 'token', 'cookie'),
                 '03-engine-hosts.md': ('Root', 'PRoot', 'HOME/profile', 'Ordinary upgrade is not reset'),
                 '04-permissions.md': ('normal local-engine start', 'Recovery mode', 'PRoot', 'files', 'notifications', 'background'),
-                '05-web.md': ('HTTP/HTTPS', 'preview', 'confirm', 'Recent connections'),
-                '06-navigation.md': ('keyboard', 'sidebar', 'whale'),
+                '05-web.md': ("phone's local official webpage", 'no computer connection entry', 'do not automatically repeat'),
+                '06-navigation.md': ('keyboard', 'sidebar', 'top left', 'no bottom whale'),
                 '07-sharing.md': ('does not automatically send', '16 MiB'),
                 '08-plugins.md': ('ordinary official Web plugins', 'not the old phone-specific native SDK'),
                 '09-appearance.md': ('official webpage', '40-frame looping GIF'),
-                '10-settings.md': ('This phone', 'Connect computer', 'permission icon', 'not the location of existing data'),
+                '10-settings.md': ('Android system settings', 'first installation', 'Completion is saved', 'no computer connection', 'read-only document'),
                 '11-faq.md': ('Retry', 'Background', 'overlay', 'menus'),
                 '12-automation.md': ('official webpage', 'time zone', 'queued messages are not withdrawn'),
             },

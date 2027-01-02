@@ -49,10 +49,11 @@ class LocalWebLiteNativeTest {
         for (name in listOf("android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.WRITE_SECURE_SETTINGS",
             "com.android.alarm.permission.SET_ALARM", "moe.shizuku.manager.permission.API_V23",
             "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.RECORD_AUDIO",
-            "android.permission.REQUEST_INSTALL_PACKAGES")) assertFalse(name, name in permissions)
+            "android.permission.CAMERA", "android.permission.REQUEST_INSTALL_PACKAGES")) assertFalse(name, name in permissions)
         assertTrue(permissions.containsAll(setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE", "android.permission.POST_NOTIFICATIONS",
-            "android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.CAMERA")))
+            "android.permission.MANAGE_EXTERNAL_STORAGE")))
+        assertFalse(main.elements("uses-feature").any { it.name().startsWith("android.hardware.camera") })
         assertFalse(File("src/localWebLite/AndroidManifest.xml").exists())
     }
 
