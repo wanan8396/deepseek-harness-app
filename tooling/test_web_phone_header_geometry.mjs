@@ -14,7 +14,7 @@ assert(chrome, 'Set DSH_HEADER_CHROME to a dedicated Chromium executable');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-header-offline-'));
 const args = JSON.parse(process.env.DSH_HEADER_CHROME_ARGS || '[]');
 const browser = spawn(chrome, [...args, '--headless=new', '--no-sandbox', '--disable-dev-shm-usage',
-  '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-extensions',
+  '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-extensions',
   '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'],
 { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
 const errors = [];
@@ -22,9 +22,10 @@ browser.stderr.on('data', data => errors.push(data.toString()));
 const pending = new Map();
 const events = new Map();
 let nextId = 0, buffer = '', sessionId;
+const commandTimeoutMs = Number(process.env.DSH_HEADER_CDP_TIMEOUT_MS || 30000);
 const command = (method, params = {}, session = sessionId) => new Promise((resolve, reject) => {
   const id = ++nextId;
-  const timer = setTimeout(() => { pending.delete(id); reject(Error(`CDP timeout: ${method}\n${errors.join('')}`)); }, 15000);
+  const timer = setTimeout(() => { pending.delete(id); reject(Error(`CDP timeout: ${method}\n${errors.join('')}`)); }, commandTimeoutMs);
   pending.set(id, { resolve, reject, timer });
   browser.stdio[3].write(JSON.stringify({ id, method, params, ...(session ? { sessionId: session } : {}) }) + '\0');
 });
@@ -43,6 +44,13 @@ browser.stdio[4].on('data', data => {
   }
 });
 browser.on('error', error => { for (const item of pending.values()) { clearTimeout(item.timer); item.reject(error); } pending.clear(); });
+browser.on('exit', (code, signal) => {
+  for (const item of pending.values()) {
+    clearTimeout(item.timer);
+    item.reject(Error(`Chrome exited (${code ?? signal})\n${errors.join('')}`));
+  }
+  pending.clear();
+});
 const evaluate = async expression => {
   const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
   assert(!result.exceptionDetails, result.exceptionDetails?.exception?.description || result.exceptionDetails?.text);
