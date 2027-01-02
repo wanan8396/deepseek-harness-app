@@ -113,7 +113,7 @@ void main() {
       expect(runtime.starts, 0);
       expect(find.byKey(const ValueKey('local-web-startup-cover')), findsOneWidget);
       expect(find.text(appL10n.localWebExploreBeyond), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
       runtime.report(const RuntimeStatus(phase: RuntimePhase.installed));
       await pumpFrames(tester);
       expect(runtime.starts, 1);
@@ -121,7 +121,7 @@ void main() {
       tester.view.physicalSize = const Size(1688, 780);
       await pumpFrames(tester);
       expect(runtime.starts, 1);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.byKey(const ValueKey('local-web-startup-cover')), findsOneWidget);
       expect(find.text(appL10n.localWebExploreBeyond), findsOneWidget);
       expect(find.byIcon(AppIcons.engine), findsNothing);
@@ -334,7 +334,7 @@ void main() {
     });
 
     for (final size in [const Size(390, 844), const Size(320, 568), const Size(844, 390)]) {
-      testWidgets('cover does not move when waiting hands off to WebView at $size', (tester) async {
+      testWidgets('loading bar does not move when waiting hands off to WebView at $size', (tester) async {
         _window(tester, size);
         final platform = FakeWebViewPlatform();
         WebViewPlatform.instance = platform;
@@ -343,9 +343,9 @@ void main() {
           testApp(const LocalWebScreen(), overrides: ShellHarness(runtime: () => runtime).overrides),
         );
         await pumpFrames(tester);
-        final image = find.byKey(const ValueKey('local-web-startup-cover'));
+        final bar = find.byKey(const ValueKey('local-web-startup-cover'));
         final slogan = find.byKey(const ValueKey('local-web-startup-tagline'));
-        final waitingImage = tester.getRect(image);
+        final waitingBar = tester.getRect(bar);
         final waitingSlogan = tester.getRect(slogan);
         expect(tester.getRect(find.byType(StartupStage)).size, size);
         runtime.report(
@@ -354,7 +354,7 @@ void main() {
         await pumpFrames(tester);
         expect(find.byType(WebViewPage), findsOneWidget);
         expect(find.byKey(const ValueKey('lite-web-loading-stage')), findsOneWidget);
-        expect(tester.getRect(image), waitingImage);
+        expect(tester.getRect(bar), waitingBar);
         expect(tester.getRect(slogan), waitingSlogan);
         expect(tester.takeException(), isNull);
       });
@@ -377,9 +377,10 @@ void main() {
       );
       expect(backdrop.color, const Color(0xFFF7F8FA));
       expect(tester.getRect(find.byType(StartupStage)).bottom, 844);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      final cover = tester.widget<Image>(find.byKey(const ValueKey('local-web-startup-cover')));
-      expect((cover.image as AssetImage).assetName, 'assets/branding/startup-cover.gif');
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      final bar = tester.widget<LinearProgressIndicator>(find.byKey(const ValueKey('local-web-startup-cover')));
+      expect(bar.value, isNull);
+      expect(find.byType(Image), findsNothing);
       expect(find.text(appL10n.localWebExploreBeyond), findsOneWidget);
       expect(find.byIcon(AppIcons.menu), findsNothing);
       expect(find.byType(WebViewPage), findsNothing);

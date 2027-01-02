@@ -6,7 +6,7 @@
 
 | 层 | 实现 | 负责内容 |
 | --- | --- | --- |
-| Android壳 | Flutter + Riverpod | 启动引导、权限、连接记录、WebView、原动画与手机入口 |
+| Android壳 | Flutter + Riverpod | 启动引导、权限、连接记录、WebView、加载条与手机入口 |
 | 网页适配 | `app/assets/web/` 的CSS/JS | 安全区、键盘、抽屉、顶部滚动和命名锚浮层定位 |
 | 原生运行时 | Kotlin | 安装及更新运行环境、生命周期、日志、Root/PRoot启动 |
 | 本机引擎 | Linux环境 + Node.js + 官方DSH | 提供手机本地HTTP网页和引擎能力 |
@@ -34,7 +34,7 @@
 
 [web_view_page.dart](../app/lib/ui/web/web_view_page.dart)注入手机样式、脚本与窗口信息。网页主体仍来自当前连接的引擎。
 
-- 原启动GIF和淡出过渡由Flutter启动封面控制。
+- 启动加载条和淡出过渡由Flutter启动页控制。
 - 左下鲸鱼操作网页侧栏，右下入口切换本机/电脑。
 - CSS处理抽屉、安全区、横竖屏和触摸布局，保留现有主题。
 - [dsh_web_phone.js](../app/assets/web/dsh_web_phone.js)根据实际 `position-anchor`、上下文点或tooltip关联定位对应浮层，不按界面语言猜按钮。

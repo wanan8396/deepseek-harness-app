@@ -10,14 +10,15 @@ The webpage theme also informs the shell's permission page and other surfaces so
 
 The compact phone settings have no old wallpaper, six-color palette, picture shortcut or custom startup-video editor. Do not look for them using older screenshots.
 
-## Startup animation
+## Startup loading bar
 
-Cold start, connection recovery, local-engine waiting and initial webpage loading use the bundled whale cover: the original 40-frame looping GIF, not a still screenshot.
+Cold start, connection recovery, local-engine waiting and initial webpage loading show a horizontal loading bar with “探索未至之境”.
 
-- The animation means waiting, not percentage progress.
-- It leaves when the page is ready, without enforcing a full loop.
-- For engine or webpage errors, use the error page's Retry action. Repeatedly tapping the cover does not repair startup.
-- It scales to the screen's available space and orientation; it should not remain over a ready webpage indefinitely.
+- The bar is indeterminate; it never shows a fake percentage.
+- It leaves when the page is ready, without waiting for an animation to finish.
+- The bar stays still when the system disables animations.
+- For engine or webpage errors, use the error page's Retry action. Repeatedly tapping the loading page does not repair startup.
+- The bar fits the available width and should not remain over a ready webpage indefinitely.
 
 ## Layout and readability
 

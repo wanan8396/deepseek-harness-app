@@ -18,7 +18,7 @@
 6. [顶部按钮与侧栏](zh/06-navigation.md)：打开侧边栏、键盘、遮挡、手势和返回
 7. [分享与草稿](zh/07-sharing.md)：接收文字和附件、检查后手动发送
 8. [官方网页插件](zh/08-plugins.md)：当前引擎的插件、设置与重启
-9. [外观与启动画面](zh/09-appearance.md)：网页主题和 40 帧 GIF
+9. [外观与启动画面](zh/09-appearance.md)：网页主题和加载条
 10. [设置与使用说明](zh/10-settings.md)：系统权限与网页设置的区别、本机配置文件
 11. [常见问题](zh/11-faq.md)：启动重试、后台、浮层、登录和菜单差异
 12. [自动化任务](zh/12-automation.md)：创建、时区、执行位置、暂停与删除
@@ -39,7 +39,7 @@ The supported version is the exact `@deepseek-ai/dsh` version in the source repo
 6. [Top button and sidebar](en/06-navigation.md): Open sidebar, keyboard, overlays, gestures and Back
 7. [Sharing and drafts](en/07-sharing.md): incoming text and attachments, review and manual sending
 8. [Official web plugins](en/08-plugins.md): current-engine plugins, settings and restarts
-9. [Appearance and startup](en/09-appearance.md): web theme and the 40-frame GIF
+9. [Appearance and startup](en/09-appearance.md): web theme and the loading bar
 10. [Settings and user guide](en/10-settings.md): system permissions versus web settings, local configuration document
 11. [Troubleshooting](en/11-faq.md): startup retry, background operation, overlays, login and menu differences
 12. [Automation tasks](en/12-automation.md): creation, time zone, delivery location, pause and deletion

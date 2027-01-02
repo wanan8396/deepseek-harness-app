@@ -1,6 +1,6 @@
-// Native startup-window handoff for the phone shell. The visible layer itself is the original
-// 40-frame GIF in ui/web/startup_cover.dart; this controller only coordinates native reveal,
-// skip, local-engine readiness and the final fade.
+// Native startup-window handoff for the phone shell. The visible layer is the
+// horizontal loading bar in ui/web/startup_cover.dart; this controller only
+// coordinates native reveal, skip, local-engine readiness and the final fade.
 
 import 'dart:async';
 
@@ -14,7 +14,7 @@ class LaunchSnapshot {
   /// Android 12+ keeps its own splash over the first Flutter frame until `reveal`.
   final bool systemSplash;
 
-  /// The startup window and the GIF surface use the system brightness.
+  /// The startup window and loading-bar surface use the system brightness.
   final bool dark;
 
   /// The local engine was stopped and launch startup is starting it now.
@@ -131,8 +131,9 @@ class LaunchController extends ChangeNotifier {
     _play();
   }
 
-  /// The shell has reached its first page. A cold local start holds the GIF only until the engine
-  /// answers or the original cover interval has elapsed; a warm start leaves as soon as ready.
+  /// The shell has reached its first page. A cold local start holds the loading
+  /// stage only until the engine answers or the startup interval has elapsed;
+  /// a warm start leaves as soon as ready.
   void ready({bool waitsForEngine = true}) {
     if (_ready) return;
     _ready = true;
@@ -146,8 +147,7 @@ class LaunchController extends ChangeNotifier {
     }
   }
 
-  bool get _coldHold =>
-      !_skipped && !_reduced && snapshot.coldEngine && _waitsForEngine && !_engineReady;
+  bool get _coldHold => !_skipped && !_reduced && snapshot.coldEngine && _waitsForEngine && !_engineReady;
 
   bool get holds => _coldHold && !_motionDone;
 

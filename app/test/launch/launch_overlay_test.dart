@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 void main() {
-  testWidgets('Android splash handoff reveals onto the original animated StartupStage', (tester) async {
+  testWidgets('Android splash handoff reveals onto the loading-bar StartupStage', (tester) async {
     usePhone(tester);
     final channel = FakeLaunchChannel();
     final controller = LaunchController(snapshot: snapshotFor(systemSplash: true), channel: channel);
@@ -17,8 +17,9 @@ void main() {
     expect(controller.phase, LaunchPhase.cover);
     expect(channel.marks, ['firstFrame']);
     expect(find.byType(StartupStage), findsOneWidget);
-    final cover = tester.widget<Image>(find.byKey(const ValueKey('local-web-startup-cover')));
-    expect(cover.image, StartupCover.image);
+    final bar = tester.widget<LinearProgressIndicator>(find.byKey(StartupCover.progressKey));
+    expect(bar.value, isNull);
+    expect(find.byType(Image), findsNothing);
 
     final handoff = controller.handOver();
     await tester.pump();

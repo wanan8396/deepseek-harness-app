@@ -91,6 +91,7 @@ jobs:
             tooling/test_web_official_contract.mjs tooling/test_web_environment_menu_layout.mjs \
             tooling/test_web_session_menu_layout.mjs tooling/test_web_sidebar_tooltip.mjs
           node --test tooling/test_web_session_policy.mjs
+          node --test tooling/test_web_right_panel_close.mjs
           export DSH_HEADER_CHROME="$(command -v google-chrome || command -v chromium)"
           export DSH_HEADER_OUTPUT="$RUNNER_TEMP/phone-header-geometry"
           node tooling/test_web_phone_header_geometry.mjs

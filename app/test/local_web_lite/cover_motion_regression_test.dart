@@ -1,18 +1,12 @@
 // ignore_for_file: depend_on_referenced_packages
 
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-
-import 'package:crypto/crypto.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/launch/launch_state.dart';
 import 'package:dsh_app/ui/launch/launch_overlay.dart';
-import 'package:dsh_app/ui/web/web_view_platform.dart' as native;
 import 'package:dsh_app/ui/web/startup_cover.dart';
+import 'package:dsh_app/ui/web/web_view_platform.dart' as native;
 import 'package:dsh_app/ui/web/web_view_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
@@ -20,91 +14,9 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import '../support/lite_harness.dart';
 import '../web/support/fake_webview.dart';
 
-const _coverKey = ValueKey('local-web-startup-cover');
+const _progressKey = StartupCover.progressKey;
 const _loadingKey = ValueKey('lite-web-loading');
 final _url = Uri.parse('http://127.0.0.1:3080/?token=fixture');
-
-typedef _Pixels = ({String whole, String face});
-typedef _GifFrame = ({Duration duration, _Pixels pixels});
-
-Future<_Pixels> _pixels(ui.Image image) async {
-  final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-  final bytes = rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes);
-  // Original 512x768 asset: only the face/eyes, not the moving dress or hair.
-  final face = BytesBuilder(copy: false);
-  for (var y = 80; y < 200; y++) {
-    final start = (y * image.width + 190) * 4;
-    face.add(Uint8List.sublistView(bytes, start, start + 140 * 4));
-  }
-  return (whole: sha256.convert(bytes).toString(), face: sha256.convert(face.takeBytes()).toString());
-}
-
-Future<List<_GifFrame>> _referenceFrames() async {
-  final asset = await rootBundle.load(StartupCover.asset);
-  final codec = await ui.instantiateImageCodec(asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes));
-  try {
-    expect(codec.frameCount, 40);
-    expect(codec.repetitionCount, -1);
-    final frames = <_GifFrame>[];
-    for (var i = 0; i <= 32; i++) {
-      final frame = await codec.getNextFrame();
-      try {
-        expect((frame.image.width, frame.image.height), (512, 768));
-        frames.add((duration: frame.duration, pixels: await _pixels(frame.image)));
-      } finally {
-        frame.image.dispose();
-      }
-    }
-    return frames;
-  } finally {
-    codec.dispose();
-  }
-}
-
-/// Observes the same AssetImage stream used by the real Image widget. No fake
-/// codec/frameBuilder: decode must complete, then the widget must paint it.
-class _FrameObserver {
-  _FrameObserver(WidgetTester tester) {
-    final finder = find.byKey(_coverKey);
-    final widget = tester.widget<Image>(finder);
-    expect(widget.image, isA<AssetImage>());
-    expect((widget.image as AssetImage).assetName, StartupCover.asset);
-    stream = widget.image.resolve(createLocalImageConfiguration(tester.element(finder)));
-    listener = ImageStreamListener((info, _) {
-      emitted++;
-      info.dispose();
-    });
-    stream.addListener(listener);
-  }
-
-  late final ImageStream stream;
-  late final ImageStreamListener listener;
-  int emitted = 0;
-
-  Future<void> waitFor(WidgetTester tester, int count) async {
-    // Native image decoding is real async, not advanced by one giant fake-clock
-    // pump. Keep fake time fixed while waiting for each requested frame.
-    for (var attempt = 0; attempt < 100 && emitted < count; attempt++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-      await tester.pump();
-    }
-    expect(emitted, count, reason: 'AssetImage must actually emit frame ${count - 1}');
-    await tester.pump();
-  }
-
-  void dispose() => stream.removeListener(listener);
-}
-
-Future<_Pixels> _renderedPixels(WidgetTester tester) async {
-  final raw = find.descendant(of: find.byKey(_coverKey), matching: find.byType(RawImage));
-  expect(raw, findsOneWidget);
-  final widget = tester.widget<RawImage>(raw);
-  final render = tester.renderObject<RenderImage>(raw);
-  expect(widget.image, isNotNull);
-  expect(render.image, isNotNull);
-  expect(render.image!.isCloneOf(widget.image!), isTrue);
-  return (await tester.runAsync(() => _pixels(render.image!)))!;
-}
 
 LaunchController _coldController() =>
     LaunchController(snapshot: const LaunchSnapshot(systemSplash: false, dark: false, coldEngine: true));
@@ -119,7 +31,7 @@ Future<void> _pumpFor(WidgetTester tester, Duration duration) async {
   }
 }
 
-/// Only the platform surface is faked; WebViewPage and its cover are untouched.
+/// Only the platform surface is faked; WebViewPage and its loading stage are untouched.
 class _TouchPlatform extends FakeWebViewPlatform {
   int pageTaps = 0;
 
@@ -171,25 +83,14 @@ void main() {
     final before = native.WebViewPlatform.instance;
     native.WebViewPlatform.instance = FakeNativeWebViewPlatform();
     addTearDown(() => native.WebViewPlatform.instance = before);
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
   });
 
   for (final ancestorReduced in [false, true]) {
-    testWidgets('real AssetImage paints frames 0/20/32 at GIF times; ancestor reduced=$ancestorReduced', (
+    testWidgets('loading bar follows platform motion settings, not ancestor MediaQuery (ancestor=$ancestorReduced)', (
       tester,
     ) async {
       tester.binding.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures();
       addTearDown(tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      final frames = (await tester.runAsync(_referenceFrames))!;
-      expect(frames.first.duration, const Duration(milliseconds: 850));
-      Duration startsAt(int index) => frames.take(index).fold(Duration.zero, (sum, frame) => sum + frame.duration);
-      expect(startsAt(20), const Duration(milliseconds: 1990));
-      expect(startsAt(32), const Duration(milliseconds: 2710));
-      expect(frames[20].pixels.face, isNot(frames[0].pixels.face));
-      expect(frames[32].pixels.face, isNot(frames[0].pixels.face));
-
-      usePhoneView(tester);
       await tester.pumpWidget(
         testApp(
           Scaffold(
@@ -202,79 +103,36 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
       expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(StartupCover))), ancestorReduced);
-      expect(MediaQuery.disableAnimationsOf(tester.element(find.byKey(_coverKey))), isFalse);
-      final observer = _FrameObserver(tester);
-      await observer.waitFor(tester, 1);
-      final first = await _renderedPixels(tester);
-      expect(first, frames[0].pixels, reason: 'RawImage/RenderImage must really start on frame 0');
-      debugPrint('rendered GIF frame=0 elapsed=0ms face=${first.face}');
-
-      var elapsed = Duration.zero;
-      for (var i = 1; i <= 32; i++) {
-        final nextStart = startsAt(i);
-        await tester.pump(nextStart - elapsed);
-        elapsed = nextStart;
-        await observer.waitFor(tester, i + 1);
-        if (i == 20 || i == 32) {
-          if (i == 20) {
-            // Hold frame 20 beyond 2s, not just at its 1990ms leading edge.
-            const afterTwoSeconds = Duration(milliseconds: 2010);
-            final extra = afterTwoSeconds - elapsed;
-            expect(extra, lessThan(frames[i].duration));
-            await tester.pump(extra);
-            elapsed += extra;
-          }
-          final rendered = await _renderedPixels(tester);
-          expect(rendered, frames[i].pixels, reason: 'real RawImage at frame $i, elapsed=$elapsed');
-          expect(rendered.whole, isNot(first.whole));
-          expect(rendered.face, isNot(first.face));
-          debugPrint('rendered GIF frame=$i elapsed=${elapsed.inMilliseconds}ms face=${rendered.face}');
-        }
-      }
-      expect(elapsed, const Duration(milliseconds: 2710));
+      expect(MediaQuery.disableAnimationsOf(tester.element(find.byKey(_progressKey))), isFalse);
+      expect(TickerMode.valuesOf(tester.element(find.byKey(_progressKey))).enabled, isTrue);
+      final bar = tester.widget<LinearProgressIndicator>(find.byKey(_progressKey));
+      expect(bar.value, isNull, reason: 'the waiting stage has no real percentage');
+      expect(find.byType(Image), findsNothing);
       expect(tester.takeException(), isNull);
-      observer.dispose();
-      await tester.pumpWidget(const SizedBox.shrink());
-      PaintingBinding.instance.imageCache.clear();
-      PaintingBinding.instance.imageCache.clearLiveImages();
     });
   }
 
-  testWidgets('real system reduced motion pauses the rendered GIF even if its stream keeps decoding', (tester) async {
+  testWidgets('platform reduced motion freezes the loading bar without inventing a percentage', (tester) async {
     tester.binding.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
       disableAnimations: true,
     );
     addTearDown(tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final frames = (await tester.runAsync(_referenceFrames))!;
-    usePhoneView(tester);
     await tester.pumpWidget(testApp(const Scaffold(body: Center(child: StartupCover()))));
-    expect(MediaQuery.disableAnimationsOf(tester.element(find.byKey(_coverKey))), isTrue);
-    final observer = _FrameObserver(tester);
-    await observer.waitFor(tester, 1);
-    final first = await _renderedPixels(tester);
-    expect(first, frames[0].pixels);
-    var elapsed = Duration.zero;
-    for (var i = 1; i <= 32; i++) {
-      await tester.pump(frames[i - 1].duration);
-      elapsed += frames[i - 1].duration;
-      await observer.waitFor(tester, i + 1);
-    }
-    expect(elapsed, const Duration(milliseconds: 2710));
-    expect(
-      await _renderedPixels(tester),
-      first,
-      reason: 'the codec reached frame 32 but the actual reduced-motion RawImage stays on frame 0',
-    );
+    await tester.pump();
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.byKey(_progressKey))), isTrue);
+    expect(TickerMode.valuesOf(tester.element(find.byKey(_progressKey))).enabled, isFalse);
+    final bar = tester.widget<LinearProgressIndicator>(find.byKey(_progressKey));
+    expect(bar.value, isNull);
+    expect(find.byType(Image), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'the frozen loading bar must stop ticking');
     expect(tester.takeException(), isNull);
-    observer.dispose();
-    await tester.pumpWidget(const SizedBox.shrink());
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
   });
 
-  group('Lite cover motion regression', () {
-    testWidgets('cold controller holds within the cover interval until motionDone', (tester) async {
+  group('Lite loading motion regression', () {
+    testWidgets('cold controller holds within the loading interval until motionDone', (tester) async {
       final controller = _coldController();
       addTearDown(controller.dispose);
       controller.firstFrame();
@@ -298,13 +156,13 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(testApp(const Scaffold(body: StartupStage())));
       await tester.pump();
-      final imageRect = tester.getRect(find.byKey(_coverKey));
+      final barRect = tester.getRect(find.byKey(_progressKey));
       final sloganRect = tester.getRect(find.byKey(const ValueKey('local-web-startup-tagline')));
       final controller = _coldController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(testApp(Scaffold(body: LaunchOverlay(controller: controller, reduceMotion: false))));
       await tester.pump();
-      expect(tester.getRect(find.byKey(_coverKey)), imageRect);
+      expect(tester.getRect(find.byKey(_progressKey)), barRect);
       expect(tester.getRect(find.byKey(const ValueKey('local-web-startup-tagline'))), sloganRect);
       expect(tester.getRect(find.byType(StartupStage)).size, const Size(390, 844));
       controller.gone();
@@ -312,7 +170,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('cold overlay is not forced reduced; default 1360ms motion still ends before GIF eyes open', (
+    testWidgets('cold overlay is not forced reduced; default 1360ms motion still ends before the ready wait', (
       tester,
     ) async {
       final controller = _coldController();
@@ -363,7 +221,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('explicit reduced motion hands off immediately without waiting for engine or GIF', (tester) async {
+    testWidgets('explicit reduced motion hands off immediately without waiting for engine or the loading bar', (
+      tester,
+    ) async {
       final controller = _coldController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(testApp(Scaffold(body: LaunchOverlay(controller: controller, reduceMotion: true))));
@@ -388,6 +248,7 @@ void main() {
       for (final chrome in ['inline', 'seat', 'side', 'bar']) {
         expect(find.byKey(ValueKey('web-controls-$chrome')), findsNothing);
       }
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(tester.widget<AbsorbPointer>(absorber).absorbing, isTrue);
       expect(_coverOpacity(tester), 1);
       expect(tester.widget<AnimatedOpacity>(cover).duration, const Duration(milliseconds: 220));
@@ -411,6 +272,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump();
       expect(cover, findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
       await tester.tapAt(bodyPoint);
       expect(platform.pageTaps, 1);
       expect(tester.state(find.byType(WebViewPage)), same(viewState));

@@ -675,6 +675,67 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleAccountMenu, { passive: true });
   scheduleAccountMenu();
 
+  // On the phone layout the right panel is fullscreen. Its built-in guide
+  // ("开始") is a launcher, not the place to land after closing the file or
+  // document the person opened from a conversation. If the active content
+  // tab is closed and only the guide remains, use the official collapse
+  // button so the conversation underneath is shown again.
+  var rightClosePending = 0;
+  var rightCloseTimer = 0;
+  var rightContextTab = null;
+  function isGuideTab(tab) {
+    return !!(tab && tab.querySelector('[data-dockkit-tab-title] svg[class*="_titleIcon"]'));
+  }
+  function checkRightClose() {
+    rightCloseTimer = 0;
+    if (!rightClosePending) return;
+    var panel = document.querySelector('[data-sidebar-right-session][data-sidebar-right-open]');
+    if (!panel) {
+      rightClosePending = 0;
+      return;
+    }
+    var tabs = panel.querySelectorAll('[data-dockkit-tab]');
+    if (tabs.length === 1) {
+      var active = panel.querySelector('[data-dockkit-tab][aria-selected="true"]');
+      if (isGuideTab(active)) {
+        var toggle = panel.querySelector('[data-sidebar-right-toggle]');
+        rightClosePending = 0;
+        if (toggle) toggle.click();
+        return;
+      }
+    }
+    if (Date.now() - rightClosePending > 600) {
+      rightClosePending = 0;
+      return;
+    }
+    rightCloseTimer = setTimeout(checkRightClose, 30);
+  }
+  function rememberRightClose(tab) {
+    var html = document.documentElement;
+    if (!html.hasAttribute('data-dsh-app-lite') || html.getAttribute('data-dsh-app-layout') !== 'drawer') return;
+    if (!tab || isGuideTab(tab) || tab.getAttribute('aria-selected') !== 'true') return;
+    rightClosePending = Date.now();
+    if (rightCloseTimer) clearTimeout(rightCloseTimer);
+    rightCloseTimer = setTimeout(checkRightClose, 0);
+  }
+  document.addEventListener('click', function (e) {
+    if (!document.documentElement.hasAttribute('data-dsh-app-lite') || !e.target || !e.target.closest) return;
+    var close = e.target.closest('[data-dockkit-tab-close]');
+    if (close) {
+      rememberRightClose(close.closest('[data-dockkit-tab]'));
+      return;
+    }
+    if (e.target.closest('[data-dockkit-menu-close]')) {
+      rememberRightClose(rightContextTab);
+      rightContextTab = null;
+    }
+  }, true);
+  document.addEventListener('contextmenu', function (e) {
+    if (!document.documentElement.hasAttribute('data-dsh-app-lite') || !e.target || !e.target.closest) return;
+    var tab = e.target.closest('[data-dockkit-tab]');
+    if (tab) rightContextTab = tab;
+  }, true);
+
   window.__dshApp = {
     toggleSidebar: function () { setSidebar(!sidebarOpen()); },
     closeSidebar: function () { setSidebar(false); },

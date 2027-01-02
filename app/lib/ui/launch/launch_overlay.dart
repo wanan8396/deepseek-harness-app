@@ -11,8 +11,8 @@ import '../../runtime/runtime_state.dart';
 import '../theme/theme.dart';
 import '../web/startup_cover.dart';
 
-/// Keeps the original animated startup cover above the app until the native launch handoff and
-/// the first usable screen are ready.
+/// Keeps the startup loading stage above the app until the native launch
+/// handoff and the first usable screen are ready.
 class LaunchLayer extends StatelessWidget {
   const LaunchLayer({super.key});
 
@@ -41,7 +41,7 @@ class _EngineWatch extends ConsumerWidget {
   }
 }
 
-/// The unmodified 40-frame startup GIF and its original light/dark surfaces.
+/// The horizontal startup loading bar and its light/dark surfaces.
 class LaunchOverlay extends StatefulWidget {
   const LaunchOverlay({super.key, required this.controller, this.reduceMotion});
 
@@ -54,10 +54,7 @@ class LaunchOverlay extends StatefulWidget {
 }
 
 class _LaunchOverlayState extends State<LaunchOverlay> with SingleTickerProviderStateMixin {
-  late final AnimationController _leave = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 300),
-  );
+  late final AnimationController _leave = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
   LaunchController get _c => widget.controller;
 

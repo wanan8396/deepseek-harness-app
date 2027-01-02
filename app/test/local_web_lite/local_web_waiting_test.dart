@@ -72,7 +72,7 @@ void main() {
       await pumpFrames(tester, 2);
       expect(retry, findsNothing);
       expect(find.byKey(const ValueKey('local-web-startup-cover')), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
       runtime.report(const RuntimeStatus(phase: RuntimePhase.starting));
       runtime.startGate!.complete();
       await pumpFrames(tester, 2);

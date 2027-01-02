@@ -258,17 +258,17 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('launch uses original animated cover without loading UI and still skips ($mode)', (tester) async {
+      testWidgets('launch uses the indeterminate loading bar and still skips ($mode)', (tester) async {
         final dark = brightness == Brightness.dark;
         final controller = LaunchController(
           snapshot: LaunchSnapshot(systemSplash: false, dark: dark, coldEngine: true),
         );
         addTearDown(controller.dispose);
         await _pump(tester, LaunchOverlay(controller: controller), brightness);
-        final cover = tester.widget<Image>(find.byKey(const ValueKey('local-web-startup-cover')));
-        expect((cover.image as AssetImage).assetName, 'assets/branding/startup-cover.gif');
+        final bar = tester.widget<LinearProgressIndicator>(find.byKey(const ValueKey('local-web-startup-cover')));
+        expect(bar.value, isNull);
+        expect(find.byType(Image), findsNothing);
         expect(find.text('探索未至之境'), findsOneWidget);
-        expect(find.byType(LinearProgressIndicator), findsNothing);
         await _shot(tester, 'launch-$mode');
         expect(controller.phase, LaunchPhase.playing);
         await tester.tap(find.byKey(LaunchOverlay.skipKey));
