@@ -104,7 +104,7 @@ void main() {
     const zh = {
       'README.md': ['只运行手机本机', '不提供电脑连接、扫码或连接管理入口', '系统权限', '顶部按钮与侧栏'],
       'SKILL.md': ['只运行手机本机', '首次系统权限', '顶部按钮与侧栏'],
-      'zh-04-permissions.md': ['首次新装', '由 Android 系统确认', '不再自动重复', 'Android 系统设置'],
+      'zh-04-permissions.md': ['首次新装', '由 Android 系统状态确认', 'App 中明确确认', '不会自动记为系统授予', '不再自动重复', 'Android 系统设置'],
       'zh-05-web.md': ['只看本机网页', '没有本机/电脑入口', '没有连接管理', '扫码', '局域网', '最近连接'],
       'zh-06-navigation.md': ['打开侧边栏按钮', '侧栏内同款按钮', '没有底部常驻入口', '手势与返回'],
       'zh-10-settings.md': ['Android 系统设置', '首次新装', '不再自动重复办理'],
@@ -120,6 +120,8 @@ void main() {
       'en-04-permissions.md': [
         'First installation',
         'confirmed by Android',
+        'explicit confirmation in the app',
+        'never recorded as a system grant',
         'does not repeat automatically',
         'Android system settings',
       ],
