@@ -260,6 +260,29 @@ void main() {
       });
     }
 
+    testWidgets('webHome drops the old gesture floor in portrait but keeps it in landscape', (tester) async {
+      final portrait = WebPageInsets.resolve(
+        size: const Size(390, 844),
+        padding: const EdgeInsets.only(top: 24),
+        keyboard: 0,
+        dshWeb: true,
+        adapt: true,
+        webHome: true,
+      );
+      expect((portrait.rootBottom, portrait.bottom), (0, 0));
+      expect(portrait.script, contains('--dsh-app-safe-bottom:0.0px'));
+      final landscape = WebPageInsets.resolve(
+        size: const Size(844, 390),
+        padding: const EdgeInsets.only(top: 24),
+        keyboard: 0,
+        dshWeb: true,
+        adapt: true,
+        webHome: true,
+      );
+      expect((landscape.rootBottom, landscape.bottom), (12, 12));
+      expect(landscape.script, contains('--dsh-app-safe-bottom:12.0px'));
+    });
+
     testWidgets('webHome keeps the full viewport through sidebar, rotation, keyboard and Back', (tester) async {
       final page = await _liveHome(tester, const Size(390, 844));
       final platform = WebViewPlatform.instance as FakeWebViewPlatform;

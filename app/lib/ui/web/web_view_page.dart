@@ -253,7 +253,12 @@ class WebPageInsets {
   }) {
     if (dshWeb && webHome) {
       final base = WebPageInsets.resolve(size: size, padding: padding, keyboard: keyboard, dshWeb: true, adapt: adapt);
-      final gesture = math.max(padding.bottom, WebChromeMetrics.gestureFloor);
+      // The lite root has no bottom control row now. In portrait the system
+      // inset is the only gap below the composer, so do not add the old
+      // 12px gesture floor there; keep it in landscape for ROMs that draw a
+      // gesture handle without reporting an inset.
+      final floor = size.width > size.height ? WebChromeMetrics.gestureFloor : 0.0;
+      final gesture = math.max(padding.bottom, floor);
       return WebPageInsets(
         chrome: base.chrome,
         rootTop: padding.top,

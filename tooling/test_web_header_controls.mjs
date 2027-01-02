@@ -128,3 +128,14 @@ test('the drawer does not reserve the old whale footer', () => {
   assert.doesNotMatch(css, /padding-bottom:\s*calc\(var\(--dsh-app-safe-bottom, 0px\) \+ (?:48px|var\(--dsh-app-control-height)/);
   assert.match(css, /padding-bottom: var\(--dsh-app-inset-bottom, 0px\)/);
 });
+
+test('the session title row keeps the official leading clearance', () => {
+  const rule = css.match(/\[data-slot="conversation\.session\.header"\] > \[class\*="_titleRow"\]\s*\{([^}]*)\}/);
+  assert(rule, 'session title row rule is missing');
+  assert.match(
+    rule[1],
+    /padding-inline-start:\s*max\(0px,\s*calc\(var\(--dsh-frame-leading-clearance/,
+    'title row must start after the sidebar opener clearance',
+  );
+  assert.doesNotMatch(rule[1], /padding:\s*4px 0/, 'shorthand must not zero the leading clearance');
+});

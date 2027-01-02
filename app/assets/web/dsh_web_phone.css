@@ -337,7 +337,11 @@ body > [data-dsh-app-sidebar-control][hidden] { display: none !important; }
   max-width: 100% !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
-  padding: 4px 0 !important;
+  /* Keep the official leading clearance for the sidebar opener. The old
+     shorthand zeroed it and let the title slide under the 28px button. */
+  padding-block: 4px !important;
+  padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - 20px)) !important;
+  padding-inline-end: 0 !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;

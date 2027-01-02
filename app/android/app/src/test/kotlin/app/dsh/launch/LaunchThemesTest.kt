@@ -50,11 +50,10 @@ class LaunchThemesTest {
     }
 
     /**
-     * AOSP (SplashscreenContentDrawer) draws a windowSplashScreenAnimatedIcon 1.2x larger, 192dp
-     * instead of the 160dp square the app's first frame takes over from, when the theme's
-     * windowSplashScreenIconBackgroundColor is transparent or the splash colour itself.
+     * The shared launch theme has no icon; its icon backdrop must not differ
+     * from the page colour or a system could draw a second loading surface.
      */
-    @Test fun eachIconsSplashKeepsTheIconInThe160dpSquare() {
+    @Test fun theSharedSplashUsesThePageColourWithoutAnIconBackdrop() {
         fun colours(dir: String) = xml(File(main, "res/$dir/colors.xml")).children("color")
             .associate { it.getAttribute("name") to it.textContent.trim().uppercase() }
         for ((styleDir, colourDir) in listOf("values-v31" to "values", "values-night-v31" to "values-night")) {
@@ -65,7 +64,7 @@ class LaunchThemesTest {
                 .children("item").associate { it.getAttribute("name") to it.textContent.trim() }
             val ground = resolve(launch["android:windowSplashScreenIconBackgroundColor"])
             val page = resolve(launch["android:windowSplashScreenBackground"])
-            assertTrue(styleDir, ground != page)
+            assertEquals(styleDir, page, ground)
             assertFalse(styleDir, ground.startsWith("#00"))
         }
         // The icon themes inherit both from LaunchTheme (light or dark) and set only their icon.
@@ -81,19 +80,18 @@ class LaunchThemesTest {
         for (name in LaunchThemes.all) assertTrue(name, name in styles)
     }
 
-    @Test fun theNextLaunchesShowTheChosenIcon() {
+    @Test fun theNextLaunchesUseTheSharedBlankSplash() {
         for (variant in LauncherIcons.variants) {
-            assertEquals(LaunchThemes.forIcon(variant), LaunchThemes.next(variant))
+            assertEquals(LaunchThemes.BLANK, LaunchThemes.next(variant))
         }
         assertEquals("LaunchTheme.Night", LaunchThemes.forIcon(LauncherIcons.NIGHT))
     }
 
-    @Test fun onlyTheChosenIconsOwnThemeShowsIt() {
-        assertTrue(LaunchThemes.showsIcon("LaunchTheme.Night", LauncherIcons.NIGHT))
-        // Another icon's theme (a switch the system didn't take): not this icon.
+    @Test fun noSplashThemeAddsAnIconLoadingPage() {
+        assertFalse(LaunchThemes.showsIcon("LaunchTheme.Night", LauncherIcons.NIGHT))
+        assertFalse(LaunchThemes.showsIcon("LaunchTheme.Mist", LauncherIcons.MIST))
         assertFalse(LaunchThemes.showsIcon("LaunchTheme.Mist", LauncherIcons.NIGHT))
         assertFalse(LaunchThemes.showsIcon(LaunchThemes.BLANK, LauncherIcons.NIGHT))
-        // Nothing applied yet (Android 12, a first launch): blank.
         assertFalse(LaunchThemes.showsIcon(null, LauncherIcons.MIST))
     }
 
