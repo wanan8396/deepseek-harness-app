@@ -15,7 +15,7 @@ class LocalWebNetworkTest(unittest.TestCase):
         self.assertEqual(base.get('cleartextTrafficPermitted'), 'false')
         allowed = tree.findall('domain-config[@cleartextTrafficPermitted="true"]/domain')
         self.assertEqual({d.text for d in allowed}, {'127.0.0.1', 'localhost'})
-        self.assertTrue(all(d.get('includeSubdomains') != 'true' for d in allowed))
+        self.assertTrue(all(d.get('includeSubdomains') == 'false' for d in allowed))
 
     def test_single_network_policy_has_no_retired_variant_override(self):
         self.assertFalse((SOURCE/'localWebLite/res/xml/network_security_config.xml').exists())
