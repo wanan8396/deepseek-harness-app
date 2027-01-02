@@ -82,7 +82,7 @@ jobs:
           npm ci --prefix "$RUNNER_TEMP/official-dsh" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
       - name: Web swipe, settings, delete and official client contracts
         run: |
-          npm install --prefix "$RUNNER_TEMP/web-input-tests" --no-save --package-lock=false --ignore-scripts jsdom@27.4.0
+          npm install --prefix "$RUNNER_TEMP/web-input-tests" --no-save --package-lock=false --ignore-scripts jsdom@27.4.0 react@19.2.0 react-dom@19.2.0
           export NODE_PATH="$RUNNER_TEMP/web-input-tests/node_modules" DSH_OFFICIAL_PREFIX="$RUNNER_TEMP/official-dsh"
           python3 tooling/check_phone_anchors.py "$DSH_OFFICIAL_PREFIX"
           # The other layout scripts are standalone desktop CDP drivers, not node:test suites.
@@ -91,6 +91,17 @@ jobs:
             tooling/test_web_official_contract.mjs tooling/test_web_environment_menu_layout.mjs \
             tooling/test_web_session_menu_layout.mjs tooling/test_web_sidebar_tooltip.mjs
           node --test tooling/test_web_session_policy.mjs
+          export DSH_HEADER_CHROME="$(command -v google-chrome || command -v chromium)"
+          export DSH_HEADER_OUTPUT="$RUNNER_TEMP/phone-header-geometry"
+          node tooling/test_web_phone_header_geometry.mjs
+      - name: Keep offline header geometry evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-header-geometry
+          path: ${{ runner.temp }}/phone-header-geometry
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Python desktop regressions
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"

@@ -183,11 +183,13 @@ body > [data-document-portal] > [class*="_overlay"] {
   padding-bottom: var(--dsh-app-inset-bottom, 0px) !important;
   padding-left: calc(var(--dsh-sidebar-inline-padding, 12px) + var(--dsh-app-inset-left, 0px)) !important;
 }
-/* The root is already inside the system safe area. Do not add its top/left
-   insets to the original React-owned seat a second time. */
+/* The root is already inside the system safe area. All phone headers use a
+   48px first row after the official 10px top padding: its 28px navigation
+   button starts at 20px, on the same centre line as the title and right-panel
+   control. Do not add the safe-area insets a second time. */
 :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-shell-leading] {
   position: absolute !important;
-  top: 11px !important;
+  top: 20px !important;
   left: 12px !important;
   width: 28px;
   min-height: 28px;
@@ -200,8 +202,10 @@ body > [data-document-portal] > [class*="_overlay"] {
   min-height: 28px !important;
   touch-action: manipulation;
 }
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-conversation-header-leading] {
-  min-width: max(0px, calc(var(--dsh-app-lead, 0px) - 20px)) !important;
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] [data-conversation-header-leading] {
+  /* Reserve the navigation lane in the grid, not inside a scrolling row:
+     scrolling long titles must never bring them beneath the left button. */
+  min-width: 28px !important;
   min-height: 28px;
 }
 /* At landscape widths the official frame has no leading seat. This one
@@ -209,7 +213,7 @@ body > [data-document-portal] > [class*="_overlay"] {
    and stays outside React's tree. No extra footer or native overlay exists. */
 body > [data-dsh-app-sidebar-control] {
   position: fixed !important;
-  top: calc(var(--dsh-app-safe-top, 0px) + 11px) !important;
+  top: calc(var(--dsh-app-safe-top, 0px) + 20px) !important;
   left: calc(var(--dsh-app-inset-left, 0px) + 12px) !important;
   width: 28px !important;
   height: 28px !important;
@@ -331,16 +335,23 @@ body > [data-dsh-app-sidebar-control][hidden] { display: none !important; }
 /* Lite's session header can contain long breadcrumbs and many live status
    actions. Keep their real widths in one touch-scrollable row instead of
    clipping the title cluster underneath utilities. */
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] > [class*="_titleRow"] {
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] > header {
+  padding-inline-end: 12px !important;
+}
+/* Also match the direct, empty title row before a Session exists. A blank
+   Session still owns its right-panel button but has no title or utilities. */
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] [class*="_titleRow"] {
   container-type: normal !important;
+  box-sizing: border-box !important;
   min-width: 0 !important;
+  min-height: 48px !important;
   max-width: 100% !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
-  /* Keep the official leading clearance for the sidebar opener. The old
-     shorthand zeroed it and let the title slide under the 28px button. */
+  /* The preceding grid column owns the 28px leading clearance. Keeping it
+     out of this scrollport prevents both double spacing and scroll overlap. */
   padding-block: 4px !important;
-  padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - 20px)) !important;
+  padding-inline-start: 0 !important;
   padding-inline-end: 0 !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
@@ -348,7 +359,7 @@ body > [data-dsh-app-sidebar-control][hidden] { display: none !important; }
   touch-action: pan-x;
   scrollbar-width: none;
 }
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] > [class*="_titleRow"]::-webkit-scrollbar {
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] [class*="_titleRow"]::-webkit-scrollbar {
   display: none;
 }
 :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_titleCluster"] {
@@ -363,10 +374,15 @@ body > [data-dsh-app-sidebar-control][hidden] { display: none !important; }
   flex: 0 0 auto !important;
   overflow: visible !important;
 }
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_headerUtilities"],
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_headerCorner"] {
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_headerUtilities"] {
   flex: 0 0 auto !important;
   margin: 0 !important;
+}
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-conversation-header-corner] {
+  flex: 0 0 auto !important;
+  margin-block: 0 !important;
+  margin-inline-start: auto !important;
+  margin-inline-end: 0 !important;
 }
 :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header.utilities"] > * {
   min-height: 40px !important;

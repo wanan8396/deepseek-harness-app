@@ -71,7 +71,7 @@ test('the original opener is visible, not inert while closed, and routes once up
 test('the original seat uses local coordinates, not doubled system-safe offsets', t => {
   const h = fixture(t);
   const style = h.w.getComputedStyle(h.nativeOpener.parentElement);
-  assert.equal(style.top, '11px');
+  assert.equal(style.top, '20px');
   assert.equal(style.left, '12px');
   assert.equal(h.w.getComputedStyle(h.frame).getPropertyValue('--dsh-frame-leading-clearance').trim(), '48px');
 });
@@ -129,13 +129,19 @@ test('the drawer does not reserve the old whale footer', () => {
   assert.match(css, /padding-bottom: var\(--dsh-app-inset-bottom, 0px\)/);
 });
 
-test('the session title row keeps the official leading clearance', () => {
-  const rule = css.match(/\[data-slot="conversation\.session\.header"\] > \[class\*="_titleRow"\]\s*\{([^}]*)\}/);
-  assert(rule, 'session title row rule is missing');
-  assert.match(
-    rule[1],
-    /padding-inline-start:\s*max\(0px,\s*calc\(var\(--dsh-frame-leading-clearance/,
-    'title row must start after the sidebar opener clearance',
-  );
-  assert.doesNotMatch(rule[1], /padding:\s*4px 0/, 'shorthand must not zero the leading clearance');
+test('blank and active headers reserve the navigation lane outside the scrollport', () => {
+  const leading = css.match(/\[data-conversation-header-leading\]\s*\{([^}]*)\}/);
+  assert(leading);
+  assert.match(leading[1], /min-width:\s*28px\s*!important/);
+  const row = css.match(/\[data-slot="conversation\.header"\] \[class\*="_titleRow"\]\s*\{([^}]*)\}/);
+  assert(row, 'both the direct empty row and Session row must match');
+  assert.match(row[1], /min-height:\s*48px\s*!important/);
+  assert.match(row[1], /padding-inline-start:\s*0\s*!important/);
+});
+
+test('the official right-panel control keeps its own right-aligned corner', () => {
+  const corner = css.match(/\[data-conversation-header-corner\]\s*\{([^}]*)\}/);
+  assert(corner);
+  assert.match(corner[1], /margin-inline-start:\s*auto\s*!important/);
+  assert.doesNotMatch(corner[1], /margin:\s*0/, 'must not erase the blank header auto margin');
 });
