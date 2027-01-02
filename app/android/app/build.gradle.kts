@@ -160,8 +160,6 @@ dependencies {
 
     // .tar.xz support for the rootfs bundle.
     implementation("org.tukaani:xz:1.10")
-    // Scanner initialization is called by the shell, not through an OCR dependency.
-    implementation("com.google.mlkit:common:18.11.0")
     implementation("androidx.webkit:webkit:1.15.0") // WebView dark mode and renderer guard.
 
 }

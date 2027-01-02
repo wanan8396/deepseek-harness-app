@@ -226,7 +226,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
         phoneStorage: Boolean = false,
         mode: String? = null,
     ) {
-        if (!LaunchStart.localRuntimeAllowed(app)) return
+        if (!LaunchStart.liteAppOpen) return
         pendingPhoneStorage = phoneStorage
         if (phase == Phase.RUNNING || phase == Phase.STARTING) return
         val next = SafePolicy.onStartRequest(safeState, mode)
@@ -310,7 +310,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
     }
 
     @Synchronized internal fun startProcess() {
-        if (!LaunchStart.localRuntimeAllowed(app)) {
+        if (!LaunchStart.liteAppOpen) {
             DshService.stopSelfIfRunning(app, runGen)
             return
         }

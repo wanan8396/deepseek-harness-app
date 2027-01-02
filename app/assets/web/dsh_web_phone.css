@@ -50,7 +50,7 @@
    pins #root inside the safe area (--dsh-app-inset-*); modal backdrops are
    fixed to the viewport, so they get the same insets here (the drawer below
    does too). Menus and popovers are positioned from their anchors, which
-   already moved with #root, so they need nothing. DSH 0.4.0-alpha.2 renders
+   already moved with #root, so they need nothing. DSH 0.4.0-alpha.1 renders
    dialogs through useDocumentPortal(): body > div[data-document-portal] >
    div.<hash>_overlay, so the portal wrapper is matched alongside the old
    direct child. */
@@ -116,8 +116,14 @@ body > [data-document-portal] > [class*="_overlay"] {
 :root[data-dsh-app-layout="drawer"] [data-sidebar-drawer] {
   --dsh-frame-leading-clearance: 0px !important;
 }
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="root"] > [class*="_frame"] {
+  --dsh-frame-leading-clearance: 48px !important;
+}
 :root[data-dsh-app-layout="drawer"] [data-sidebar-drawer] [data-sidebar-opener] {
   visibility: hidden;
+}
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-sidebar-drawer] [data-sidebar-opener] {
+  visibility: visible !important;
 }
 /* Edge to edge like the app's own: it and its scrim run under the status bar
    and the gesture bar, its content starts clear of them (below). */
@@ -177,11 +183,46 @@ body > [data-document-portal] > [class*="_overlay"] {
   padding-bottom: var(--dsh-app-inset-bottom, 0px) !important;
   padding-left: calc(var(--dsh-sidebar-inline-padding, 12px) + var(--dsh-app-inset-left, 0px)) !important;
 }
-/* The whale remains reachable with the drawer open. Keep the account above
-   the native row, whose height the shell publishes along with its insets. */
-:root:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [class*="_sidebarCol"] [data-slot="sidebar"] > [class*="_root"] {
-  padding-bottom: calc(var(--dsh-app-safe-bottom, 0px) + var(--dsh-app-control-height, 48px)) !important;
+/* The root is already inside the system safe area. All phone headers use a
+   48px first row after the official 10px top padding: its 28px navigation
+   button starts at 20px, on the same centre line as the title and right-panel
+   control. Do not add the safe-area insets a second time. */
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-shell-leading] {
+  position: absolute !important;
+  top: 20px !important;
+  left: 12px !important;
+  width: 28px;
+  min-height: 28px;
+  box-sizing: border-box;
 }
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-shell-leading] [data-sidebar-opener] {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  touch-action: manipulation;
+}
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] [data-conversation-header-leading] {
+  /* Reserve the navigation lane in the grid, not inside a scrolling row:
+     scrolling long titles must never bring them beneath the left button. */
+  min-width: 28px !important;
+  min-height: 28px;
+}
+/* At landscape widths the official frame has no leading seat. This one
+   app-owned button uses the current sidebar toggle's exact class and SVG,
+   and stays outside React's tree. No extra footer or native overlay exists. */
+body > [data-dsh-app-sidebar-control] {
+  position: fixed !important;
+  top: calc(var(--dsh-app-safe-top, 0px) + 20px) !important;
+  left: calc(var(--dsh-app-inset-left, 0px) + 12px) !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  z-index: 15;
+  touch-action: manipulation;
+}
+body > [data-dsh-app-sidebar-control][hidden] { display: none !important; }
 
 /* Exact named-anchor portals use viewport coordinates on mobile WebView.
    Their appearance, action handlers and dismissal remain upstream-owned. */
@@ -294,20 +335,31 @@ body > [data-document-portal] > [class*="_overlay"] {
 /* Lite's session header can contain long breadcrumbs and many live status
    actions. Keep their real widths in one touch-scrollable row instead of
    clipping the title cluster underneath utilities. */
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] > [class*="_titleRow"] {
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] > header {
+  padding-inline-end: 12px !important;
+}
+/* Also match the direct, empty title row before a Session exists. A blank
+   Session still owns its right-panel button but has no title or utilities. */
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] [class*="_titleRow"] {
   container-type: normal !important;
+  box-sizing: border-box !important;
   min-width: 0 !important;
+  min-height: 48px !important;
   max-width: 100% !important;
   flex-wrap: nowrap !important;
   gap: 8px !important;
-  padding: 4px 0 !important;
+  /* The preceding grid column owns the 28px leading clearance. Keeping it
+     out of this scrollport prevents both double spacing and scroll overlap. */
+  padding-block: 4px !important;
+  padding-inline-start: 0 !important;
+  padding-inline-end: 0 !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;
   touch-action: pan-x;
   scrollbar-width: none;
 }
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] > [class*="_titleRow"]::-webkit-scrollbar {
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.header"] [class*="_titleRow"]::-webkit-scrollbar {
   display: none;
 }
 :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_titleCluster"] {
@@ -322,10 +374,15 @@ body > [data-document-portal] > [class*="_overlay"] {
   flex: 0 0 auto !important;
   overflow: visible !important;
 }
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_headerUtilities"],
-:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_headerCorner"] {
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header"] [class*="_headerUtilities"] {
   flex: 0 0 auto !important;
   margin: 0 !important;
+}
+:root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-conversation-header-corner] {
+  flex: 0 0 auto !important;
+  margin-block: 0 !important;
+  margin-inline-start: auto !important;
+  margin-inline-end: 0 !important;
 }
 :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-slot="conversation.session.header.utilities"] > * {
   min-height: 40px !important;
@@ -361,6 +418,13 @@ body > [data-document-portal] > [class*="_overlay"] {
   margin: 0 !important;
   transform: none !important;
   box-sizing: border-box !important;
+}
+
+@media (max-width: 760px) {
+  :root[data-dsh-app-lite][data-dsh-app-layout="drawer"] [data-dsh-app-header-menu] {
+    left: 12px !important;
+    max-width: calc(100vw - 24px) !important;
+  }
 }
 
 /* Dock tabs share the same 40px controls as the mobile panel chrome. The
@@ -556,7 +620,7 @@ body > [data-document-portal] > [class*="_overlay"] {
    settings should then occupy the system-safe viewport, not reserve the old
    floating hamburger/header and whale-footer rows. The variable is emitted
    only by the lite root page, so the full edition keeps its existing layout.
-   DSH 0.4.0-alpha.2 wraps the overlay in div[data-document-portal]; both the
+   DSH 0.4.0-alpha.1 wraps the overlay in div[data-document-portal]; both the
    old direct child and the portal child are matched. */
 @media (max-width: 760px), (max-height: 600px) {
   :root:root[data-dsh-app-lite] body > [class*="_overlay"]:has(> [data-shortcut-modal="settings"]),

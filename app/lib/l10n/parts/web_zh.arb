@@ -3,7 +3,6 @@
   "webConfigDocumentReadOnly": "只读 · 当前运行配置",
   "webConfigDocumentReadFailed": "配置文件没有打开，请确认本机引擎仍在运行后重试。",
   "localWebExploreBeyond": "探索未至之境",
-  "webComputerCheckConnection": "检查手机与电脑的网络连接，并确认电脑网页服务已开启",
   "webTitle": "DSH 网页版",
   "webLocalAppOnly": "本机地址带启动令牌，只能在 App 内打开",
   "webEngineStartFailed": "引擎没能启动",

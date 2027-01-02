@@ -106,6 +106,7 @@
       // one time the rows mount), then slide.
       setExpanded(true);
       f.setAttribute(OPEN, '');
+      moveKeyboardFocus(true);
     } else {
       f.removeAttribute(OPEN);
       // Folded behind the slide, where it can't be seen.
@@ -113,6 +114,58 @@
     }
     syncToggleTooltips();
   }
+  function headerOpener() {
+    return document.querySelector('[data-shell-leading] [data-sidebar-opener]');
+  }
+  var fallbackOpener = null;
+  function syncHeaderOpener() {
+    var html = document.documentElement;
+    var active = html.hasAttribute('data-dsh-app-lite') &&
+      html.getAttribute('data-dsh-app-layout') === 'drawer' && drawer() && frame() && !headerOpener();
+    var nativeToggle = active && toggleButton();
+    if (!nativeToggle || !document.body) {
+      if (fallbackOpener) { fallbackOpener.remove(); fallbackOpener = null; }
+      return;
+    }
+    if (!fallbackOpener) {
+      var svg = nativeToggle.querySelector('svg');
+      if (!svg) return;
+      fallbackOpener = document.createElement('button');
+      fallbackOpener.type = 'button';
+      fallbackOpener.setAttribute('data-dsh-app-sidebar-control', '');
+      fallbackOpener.setAttribute('data-sidebar-opener', '');
+      fallbackOpener.appendChild(svg.cloneNode(true));
+      fallbackOpener.addEventListener('click', function () { setSidebar(!sidebarOpen()); });
+      document.body.appendChild(fallbackOpener);
+    }
+    if (fallbackOpener.className !== nativeToggle.className) fallbackOpener.className = nativeToggle.className;
+    var label = /^en(?:-|$)/i.test(html.lang || '') ? 'Open sidebar' : '打开侧边栏';
+    if (fallbackOpener.getAttribute('aria-label') !== label) {
+      fallbackOpener.setAttribute('aria-label', label);
+      fallbackOpener.title = label;
+    }
+    var open = sidebarOpen();
+    if (fallbackOpener.hidden !== open) fallbackOpener.hidden = open;
+  }
+  function moveKeyboardFocus(open) {
+    if (!open || document.activeElement !== toggleButton()) return;
+    var f = frame();
+    if (f && f.hasAttribute('data-sidebar-drawer')) return;
+    var opener = headerOpener();
+    if (opener) opener.focus({ preventScroll: true });
+  }
+  // Route the native header opener before the layout's own toggle. The
+  // original element, label, icon and focus behavior are unchanged; only its
+  // phone-layout target is the same drawer as the sidebar's close control.
+  // The official close button remains entirely upstream.
+  document.addEventListener('click', function (e) {
+    if (!document.documentElement.hasAttribute('data-dsh-app-lite') || !window.__dshApp) return;
+    var b = e.target && e.target.closest && e.target.closest('[data-shell-leading] [data-sidebar-opener]');
+    if (!b || e.defaultPrevented || !drawer()) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    setSidebar(!sidebarOpen());
+  }, true);
 
   // Ready for the drawer: the official sidebar expanded underneath (unless a
   // right panel needs its track), the drawer closed. Again whenever the
@@ -597,7 +650,7 @@
   function scheduleAccountMenu() {
     if (accountMenuQueued) return;
     accountMenuQueued = true;
-    requestAnimationFrame(function () { accountMenuQueued = false; accountMenuLayout(); });
+    requestAnimationFrame(function () { accountMenuQueued = false; syncHeaderOpener(); accountMenuLayout(); });
   }
   new MutationObserver(scheduleAccountMenu).observe(document.documentElement, {
     subtree: true, childList: true, attributes: true,
@@ -621,6 +674,67 @@
   document.addEventListener('visibilitychange', scheduleAccountMenu);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleAccountMenu, { passive: true });
   scheduleAccountMenu();
+
+  // On the phone layout the right panel is fullscreen. Its built-in guide
+  // ("开始") is a launcher, not the place to land after closing the file or
+  // document the person opened from a conversation. If the active content
+  // tab is closed and only the guide remains, use the official collapse
+  // button so the conversation underneath is shown again.
+  var rightClosePending = 0;
+  var rightCloseTimer = 0;
+  var rightContextTab = null;
+  function isGuideTab(tab) {
+    return !!(tab && tab.querySelector('[data-dockkit-tab-title] svg[class*="_titleIcon"]'));
+  }
+  function checkRightClose() {
+    rightCloseTimer = 0;
+    if (!rightClosePending) return;
+    var panel = document.querySelector('[data-sidebar-right-session][data-sidebar-right-open]');
+    if (!panel) {
+      rightClosePending = 0;
+      return;
+    }
+    var tabs = panel.querySelectorAll('[data-dockkit-tab]');
+    if (tabs.length === 1) {
+      var active = panel.querySelector('[data-dockkit-tab][aria-selected="true"]');
+      if (isGuideTab(active)) {
+        var toggle = panel.querySelector('[data-sidebar-right-toggle]');
+        rightClosePending = 0;
+        if (toggle) toggle.click();
+        return;
+      }
+    }
+    if (Date.now() - rightClosePending > 600) {
+      rightClosePending = 0;
+      return;
+    }
+    rightCloseTimer = setTimeout(checkRightClose, 30);
+  }
+  function rememberRightClose(tab) {
+    var html = document.documentElement;
+    if (!html.hasAttribute('data-dsh-app-lite') || html.getAttribute('data-dsh-app-layout') !== 'drawer') return;
+    if (!tab || isGuideTab(tab) || tab.getAttribute('aria-selected') !== 'true') return;
+    rightClosePending = Date.now();
+    if (rightCloseTimer) clearTimeout(rightCloseTimer);
+    rightCloseTimer = setTimeout(checkRightClose, 0);
+  }
+  document.addEventListener('click', function (e) {
+    if (!document.documentElement.hasAttribute('data-dsh-app-lite') || !e.target || !e.target.closest) return;
+    var close = e.target.closest('[data-dockkit-tab-close]');
+    if (close) {
+      rememberRightClose(close.closest('[data-dockkit-tab]'));
+      return;
+    }
+    if (e.target.closest('[data-dockkit-menu-close]')) {
+      rememberRightClose(rightContextTab);
+      rightContextTab = null;
+    }
+  }, true);
+  document.addEventListener('contextmenu', function (e) {
+    if (!document.documentElement.hasAttribute('data-dsh-app-lite') || !e.target || !e.target.closest) return;
+    var tab = e.target.closest('[data-dockkit-tab]');
+    if (tab) rightContextTab = tab;
+  }, true);
 
   window.__dshApp = {
     toggleSidebar: function () { setSidebar(!sidebarOpen()); },

@@ -4,7 +4,6 @@ import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/web/local_web_screen.dart';
-import 'package:dsh_app/ui/web/web_handle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +72,7 @@ void main() {
       await pumpFrames(tester, 2);
       expect(retry, findsNothing);
       expect(find.byKey(const ValueKey('local-web-startup-cover')), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
       runtime.report(const RuntimeStatus(phase: RuntimePhase.starting));
       runtime.startGate!.complete();
       await pumpFrames(tester, 2);
@@ -115,7 +114,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('waiting home keeps only the bottom settings handle and root Back exits', (tester) async {
+    testWidgets('waiting home draws only the cover; no native controls, and root Back exits', (tester) async {
       usePhoneView(tester);
       final runtime = _Runtime(const RuntimeStatus(phase: RuntimePhase.starting));
       var exits = 0;
@@ -125,21 +124,15 @@ void main() {
       });
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
       await tester.pumpWidget(
-        testApp(
-          LocalWebScreen(
-            handleAtBottom: true,
-            handle: (size) => WebHandleButton(size: size, onSidebar: () {}),
-          ),
-          overrides: ShellHarness(runtime: () => runtime).overrides,
-        ),
+        testApp(const LocalWebScreen(), overrides: ShellHarness(runtime: () => runtime).overrides),
       );
       await pumpFrames(tester);
-      expect(find.byKey(const ValueKey('web-controls-bottom')), findsOneWidget);
-      expect(find.byType(WebHandleButton), findsOneWidget);
+      expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
+      expect(find.byKey(const ValueKey('local-web-waiting')), findsOneWidget);
+      expect(find.byKey(const ValueKey('local-web-startup-cover')), findsOneWidget);
       expect(find.byIcon(AppIcons.engine), findsNothing);
       tester.view.viewInsets = const FakeViewPadding(bottom: 600);
       await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsNothing);
       expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
       expect(runtime.starts, 0);
       await tester.binding.handlePopRoute();

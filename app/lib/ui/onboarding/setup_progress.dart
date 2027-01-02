@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
-import '../../state/onboarding_state.dart';
 import '../common/app_sheet.dart';
 import '../common/progress_halo.dart';
 import '../engine/engine_status.dart' show humanizeRuntimeError;
@@ -49,8 +48,6 @@ class RuntimeInstallController extends Notifier<bool> {
 
   Future<void> _run(bool dropKept) async {
     state = false;
-    // Installing means wanting it here: launches without it no longer skip setup.
-    unawaited(ref.read(onboardingPrefsProvider.notifier).setLocalDeclined(false));
     try {
       final runtime = ref.read(localRuntimeProvider.notifier);
       await (dropKept ? runtime.installDroppingKept() : runtime.install());

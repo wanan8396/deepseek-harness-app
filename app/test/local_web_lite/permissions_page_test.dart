@@ -58,6 +58,9 @@ Future<ProviderContainer> _pump(
 }
 
 Future<void> _tap(WidgetTester tester, Key key) async {
+  final messenger = ScaffoldMessenger.maybeOf(tester.element(find.byKey(key)));
+  messenger?.hideCurrentSnackBar();
+  await tester.pump(const Duration(milliseconds: 300));
   await tester.ensureVisible(find.byKey(key));
   await tester.tap(find.byKey(key));
   await _frames(tester);
@@ -73,8 +76,8 @@ class _OpeningDriver extends FakeAccessDriver {
   Completer<void>? hold;
 
   @override
-  Future<bool> open(AccessItem item, {bool again = false}) async {
-    await super.open(item, again: again);
+  Future<bool> open(AccessItem item, {bool again = false, bool permissionAsked = false}) async {
+    await super.open(item, again: again, permissionAsked: permissionAsked);
     await hold?.future;
     if (throws) throw StateError('settings not available');
     return succeeds;
@@ -83,7 +86,6 @@ class _OpeningDriver extends FakeAccessDriver {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-
 
   group('Lite single-page permissions', () {
     for (final vendor in [null, 'samsung', 'vivo', 'xiaomi', 'huawei', 'honor', 'oppo']) {
@@ -95,6 +97,10 @@ void main() {
         for (final item in [AccessItem.storage, AccessItem.notifications, AccessItem.battery]) {
           expect(find.byKey(_row(item)), findsOneWidget);
           expect(_label(tester, item), '未开启');
+          if (item == AccessItem.vendorBackground) expect(find.byKey(_confirm(item)), findsOneWidget);
+          if (item == AccessItem.storage || item == AccessItem.notifications || item == AccessItem.battery) {
+            expect(find.byKey(_confirm(item)), findsNothing);
+          }
           expect(tester.widget<FilledButton>(find.byKey(_get(item))).onPressed, isNotNull);
           expect(find.byKey(_confirm(item)), findsNothing);
         }
@@ -102,7 +108,7 @@ void main() {
         for (final item in [AccessItem.vendorBackground, AccessItem.autostart]) {
           expect(find.byKey(_row(item)), vendorItems.contains(item) ? findsOneWidget : findsNothing);
         }
-        for (final name in ['mic','accessibility','overlay','popup']) {
+        for (final name in ['mic', 'accessibility', 'overlay', 'popup']) {
           expect(find.byKey(ValueKey('lite-permission-row-$name')), findsNothing);
         }
         expect(driver.opened, isEmpty);
@@ -112,10 +118,10 @@ void main() {
       });
     }
 
-    testWidgets('omits unreadable items and disables only detected grants', (tester) async {
+    testWidgets('unreadable rows stay actionable and detected grants are disabled', (tester) async {
       final driver = FakeAccessDriver(const AccessReadings(storage: false, battery: true));
       await _pump(tester, driver);
-      expect(find.byKey(_row(AccessItem.notifications)), findsNothing);
+      expect(find.byKey(_row(AccessItem.notifications)), findsOneWidget);
       expect(_label(tester, AccessItem.battery), '已开启');
       expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.battery))).onPressed, isNull);
       expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.storage))).onPressed, isNotNull);
@@ -143,9 +149,19 @@ void main() {
       expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.storage))).onPressed, isNull);
       expect(_label(tester, AccessItem.notifications), '未开启');
       expect(done, 0);
+      driver.readings = const AccessReadings(storage: true, notifications: false, battery: false);
+      await _tap(tester, _continue);
+      expect(done, 0);
+      driver.answer = (item, now) => readingsWith(
+        now,
+        notifications: item == AccessItem.notifications ? true : now.notifications,
+        battery: item == AccessItem.battery ? true : now.battery,
+      );
+      await _tap(tester, _get(AccessItem.notifications));
+      await _tap(tester, _get(AccessItem.battery));
       await _tap(tester, _continue);
       expect(done, 1);
-      expect(driver.opened, ['storage', 'storage+']);
+      expect(driver.opened, ['storage', 'storage+', 'notifications', 'battery']);
     });
 
     testWidgets('successful vendor launch records visited, never granted, and allows reopening', (tester) async {
@@ -157,10 +173,7 @@ void main() {
       await awayAndBack(tester);
       expect(container.read(liteAccessConfirmedProvider), isEmpty);
       expect(find.byKey(_confirm(AccessItem.vendorBackground)), findsOneWidget);
-      expect(
-        find.descendant(of: find.byKey(_get(AccessItem.vendorBackground)), matching: find.text('查看设置')),
-        findsOneWidget,
-      );
+      expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.vendorBackground))).onPressed, isNotNull);
       expect(_label(tester, AccessItem.vendorBackground), '已去设置');
       expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.vendorBackground))).onPressed, isNotNull);
       await _tap(tester, _get(AccessItem.vendorBackground));
@@ -175,6 +188,14 @@ void main() {
         tester,
       ) async {
         final driver = _OpeningDriver(offPhone)..throws = throws;
+        driver.answer = (item, now) => item == AccessItem.vendorBackground
+            ? now
+            : readingsWith(
+                now,
+                storage: item == AccessItem.storage ? true : now.storage,
+                notifications: item == AccessItem.notifications ? true : now.notifications,
+                battery: item == AccessItem.battery ? true : now.battery,
+              );
         var done = 0;
         final container = await _pump(tester, driver, onDone: () => done++);
         final reads = driver.reads;
@@ -189,7 +210,7 @@ void main() {
         await tester.drag(find.byType(SnackBar), const Offset(0, 100));
         await _frames(tester);
         await _tap(tester, _continue);
-        expect(done, 1);
+        expect(done, 0);
         expect(tester.takeException(), isNull);
       });
     }
@@ -206,10 +227,7 @@ void main() {
       expect(_label(tester, AccessItem.vendorBackground), '已去设置');
       expect(container.read(liteAccessConfirmedProvider), isEmpty);
       expect(find.byKey(_confirm(AccessItem.vendorBackground)), findsOneWidget);
-      expect(
-        find.descendant(of: find.byKey(_get(AccessItem.vendorBackground)), matching: find.text('查看设置')),
-        findsOneWidget,
-      );
+      expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.vendorBackground))).onPressed, isNotNull);
       expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.vendorBackground))).onPressed, isNotNull);
       expect(find.text('已确认开启'), findsNothing);
       expect(driver.opened, isEmpty);
@@ -223,25 +241,33 @@ void main() {
         const AccessReadings(vendor: 'oppo', storage: false, notifications: false, battery: true),
       );
       var container = await _pump(tester, driver);
+      driver.answer = (item, now) => item == AccessItem.vendorBackground
+          ? now
+          : readingsWith(
+              now,
+              storage: item == AccessItem.storage ? true : now.storage,
+              notifications: item == AccessItem.notifications ? true : now.notifications,
+              battery: item == AccessItem.battery ? true : now.battery,
+            );
+      await _tap(tester, _get(AccessItem.vendorBackground));
       await _tap(tester, _confirm(AccessItem.vendorBackground));
       expect(_label(tester, AccessItem.vendorBackground), '已确认开启');
       expect(find.byKey(_confirm(AccessItem.vendorBackground)), findsNothing);
       expect(find.byKey(_confirm(AccessItem.storage)), findsNothing);
       expect(_label(tester, AccessItem.storage), '未开启');
       expect(container.read(liteAccessConfirmedProvider), {AccessItem.vendorBackground});
-      expect(container.read(accessVisitedProvider), isEmpty);
+      expect(container.read(accessVisitedProvider), {AccessItem.vendorBackground});
       expect((await SharedPreferences.getInstance()).getStringList(LiteAccessConfirmedController.prefsKey), [
         'vendorBackground',
       ]);
-      expect(driver.opened, isEmpty);
+      expect(driver.opened, ['vendorBackground']);
       await tester.pumpWidget(const SizedBox.shrink());
       await _frames(tester);
       container = await _pump(tester, driver);
       expect(container.read(liteAccessConfirmedProvider), {AccessItem.vendorBackground});
       expect(_label(tester, AccessItem.vendorBackground), '已确认开启');
       expect(find.byKey(_confirm(AccessItem.vendorBackground)), findsNothing);
-      expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.vendorBackground))).onPressed, isNotNull);
-      await _tap(tester, _get(AccessItem.vendorBackground));
+      expect(tester.widget<FilledButton>(find.byKey(_get(AccessItem.vendorBackground))).onPressed, isNull);
       expect(driver.opened, ['vendorBackground']);
       expect(_label(tester, AccessItem.vendorBackground), '已确认开启');
       expect(find.byKey(_confirm(AccessItem.vendorBackground)), findsNothing);
@@ -308,7 +334,7 @@ void main() {
       var done = 0;
       final container = await _pump(tester, driver, onDone: () => done++);
       expect(container.read(settingsProvider).phoneStorage, isFalse);
-      driver.readings = const AccessReadings(storage: true, notifications: false, battery: false);
+      driver.readings = const AccessReadings(storage: true, notifications: true, battery: true);
       await _tap(tester, _continue);
       expect(container.read(settingsProvider).phoneStorage, isTrue);
       expect(driver.opened, isEmpty);
@@ -316,7 +342,7 @@ void main() {
     });
 
     testWidgets('failed finish keeps selection and offers both toast retry and bottom continue', (tester) async {
-      final driver = FlakyAccessDriver(const AccessReadings(storage: false));
+      final driver = FlakyAccessDriver(const AccessReadings(storage: true, notifications: true, battery: true));
       var done = 0;
       await _pump(tester, driver, onDone: () => done++);
       driver.failures = 1;
@@ -338,7 +364,6 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'system_access_setup': jsonEncode({
           'features': ['phone', 'pet', 'voice'],
-          'skipped': <String>[],
         }),
       });
       final driver = FakeAccessDriver(offPhone);
@@ -349,14 +374,19 @@ void main() {
     });
 
     testWidgets('all vendor rows and continue remain reachable on a narrow large-font page', (tester) async {
-      final driver = FakeAccessDriver(offPhone);
+      final driver = FakeAccessDriver(
+        const AccessReadings(storage: true, notifications: true, battery: true, vendor: 'vivo'),
+      );
       var done = 0;
       await _pump(tester, driver, onDone: () => done++, size: const Size(280, 568), textScale: 2);
+      await _tap(tester, _get(AccessItem.vendorBackground));
       await _tap(tester, _get(AccessItem.autostart));
       expect(_label(tester, AccessItem.autostart), '已去设置');
+      await _tap(tester, _confirm(AccessItem.autostart));
+      await _tap(tester, _confirm(AccessItem.vendorBackground));
       await _tap(tester, _continue);
       expect(done, 1);
-      expect(driver.opened, ['autostart']);
+      expect(driver.opened, ['vendorBackground', 'autostart']);
       expect(tester.takeException(), isNull);
     });
   });

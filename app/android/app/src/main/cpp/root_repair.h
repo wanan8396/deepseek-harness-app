@@ -114,10 +114,17 @@ struct RestoreOwner {
     gid_t gid;
     void operator()(int fd, const char* name, const Stat& st) const {
         if (!name) {
-            if (fchown(fd, uid, gid) || fchmod(fd, st.st_mode & 07777)) throw "root_cleanup_directory";
+            if (fchown(fd, uid, gid)) throw "root_cleanup_directory";
             Stat after{};
             if (fstat(fd, &after)) throw "root_cleanup_stat";
             sameEntry(st, after);
+            // Most entries have no set-id bits to clear. Avoid a redundant
+            // chmod while retaining the post-chown identity/owner/mode check.
+            if ((after.st_mode & 07777) != (st.st_mode & 07777)) {
+                if (fchmod(fd, st.st_mode & 07777)) throw "root_cleanup_directory";
+                if (fstat(fd, &after)) throw "root_cleanup_stat";
+                sameEntry(st, after);
+            }
             if (after.st_uid != uid || after.st_gid != gid || (after.st_mode & 07777) != (st.st_mode & 07777))
                 throw "root_cleanup_mode";
             return;
@@ -134,15 +141,17 @@ struct RestoreOwner {
         // Linux AT_EMPTY_PATH is missing from older bionic fcntl.h headers.
         constexpr int emptyPath = 0x1000;
         if (fchownat(pin, "", uid, gid, emptyPath | AT_SYMLINK_NOFOLLOW)) throw "root_cleanup_owner";
-        if (!S_ISLNK(fresh.st_mode)) {
+        Stat after{};
+        if (fstat(pin, &after)) throw "root_cleanup_stat";
+        sameEntry(st, after);
+        if (!S_ISLNK(fresh.st_mode) && (after.st_mode & 07777) != (fresh.st_mode & 07777)) {
             // chown can strip set-id bits. chmod the pinned inode, not a replaceable name.
             char pinned[64];
             std::snprintf(pinned, sizeof(pinned), "/proc/self/fd/%d", pin);
             if (chmod(pinned, fresh.st_mode & 07777)) throw "root_cleanup_mode";
+            if (fstat(pin, &after)) throw "root_cleanup_stat";
+            sameEntry(st, after);
         }
-        Stat after{};
-        if (fstat(pin, &after)) throw "root_cleanup_stat";
-        sameEntry(st, after);
         if (after.st_nlink != fresh.st_nlink || after.st_uid != uid || after.st_gid != gid ||
             (after.st_mode & 07777) != (fresh.st_mode & 07777)) throw "root_cleanup_mode";
         Stat named{};

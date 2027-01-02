@@ -16,7 +16,7 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
 import 'package:dsh_app/ui/engine/diagnostics_export_card.dart';
-import 'package:dsh_app/ui/onboarding/runtime_choice.dart';
+import 'package:dsh_app/ui/onboarding/access_step.dart';
 import 'package:dsh_app/ui/onboarding/runtime_setup_page.dart';
 import 'package:dsh_app/ui/shell/root_gate.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -107,7 +107,6 @@ class _Native extends DiagnosticsChannel {
     return const [_diskLog, 'token=$_fakeSecret'];
   }
 }
-
 
 class _Files extends DiagnosticsFiles {
   final saved = <({String name, String mime, Uint8List bytes})>[];
@@ -205,7 +204,7 @@ class _Fixture {
           localRuntimeLogsProvider.overrideWith(_Logs.new),
           runtimeBridgeProvider.overrideWithValue(bridge),
           diagnosticsChannelProvider.overrideWithValue(native),
-            settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true, autoStartLocal: true))),
+          settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true, autoStartLocal: true))),
           localFootprintProvider.overrideWith((ref) async => const LocalFootprint()),
           activeHostProvider.overrideWith(() => _Active(host)),
           activeConnectionProvider.overrideWith((ref) {
@@ -319,13 +318,13 @@ void _expectBundle(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('RootGate first-install failure stops at the runtime choice without starting, connecting or exporting', (
+  testWidgets('RootGate first-install failure stops at permissions without starting, connecting or exporting', (
     tester,
   ) async {
     const status = RuntimeStatus(phase: RuntimePhase.error, bundledVersion: _newRuntime, error: _installError);
     final fixture = _Fixture(status);
     await fixture.pump(tester, rootGate: true);
-    expect(find.byType(RuntimeChoiceView), findsOneWidget);
+    expect(find.byType(AccessStepPage), findsOneWidget);
     expect(find.byType(RuntimeSetupPage), findsNothing);
     expect(find.text('finished-home'), findsNothing);
     expect(fixture.exporterBuilds, 0);
@@ -333,9 +332,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('failed upgrade shares a real ZIP using memory fallback without observing a connection', (
-    tester,
-  ) async {
+  testWidgets('failed upgrade shares a real ZIP using memory fallback without observing a connection', (tester) async {
     const status = RuntimeStatus(
       phase: RuntimePhase.error,
       bundledVersion: _newRuntime,

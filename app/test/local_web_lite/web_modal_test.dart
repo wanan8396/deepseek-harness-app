@@ -1,10 +1,9 @@
+// The root DSH Web page (webHome) owns its own header and modal state in the
+// webpage's JS: the app no longer registers DshAppModal or a login channel and
+// never draws native controls over it. What remains native is the WebView
+// surface, the local settings document and the appearance bridge.
 // ignore_for_file: depend_on_referenced_packages
 
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:dsh_app/ui/web/web_view_platform.dart' as native;
-import 'package:dsh_app/ui/web/web_handle.dart';
 import 'package:dsh_app/ui/web/web_view_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,36 +13,22 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import '../support/lite_harness.dart';
 import '../web/support/fake_webview.dart';
 
-String? _node() {
-  for (final dir in (Platform.environment['PATH'] ?? '').split(Platform.isWindows ? ';' : ':')) {
-    final candidate = File(
-      '${dir.replaceAll('"', '')}${Platform.pathSeparator}${Platform.isWindows ? 'node.exe' : 'node'}',
-    );
-    if (candidate.existsSync()) return candidate.path;
-  }
-  return null;
-}
-
-Future<FakeWebViewController> _page(
-  WidgetTester tester, {
-  bool root = true,
-  bool adapt = true,
-  bool bottom = true,
-}) async {
+Future<FakeWebViewController> _page(WidgetTester tester, {bool root = true, bool adapt = true}) async {
   usePhoneView(tester);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.padding = const FakeViewPadding(top: 24, bottom: 16);
+  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 16);
   final platform = FakeWebViewPlatform();
   WebViewPlatform.instance = platform;
   await tester.pumpWidget(
     testApp(
       WebViewPage(
-        url: Uri.parse('http://192.0.2.10:3090/'),
-        title: 'Computer',
-        computerWeb: true,
+        url: Uri.parse('http://127.0.0.1:3080/?token=fixture'),
+        title: '网页版',
         dshWeb: true,
         root: root,
         phoneLayout: adapt,
-        leadingAtBottom: bottom,
-        leading: (size) => WebHandleButton(size: size, onSidebar: () {}),
       ),
       overrides: ShellHarness().overrides,
     ),
@@ -55,123 +40,54 @@ Future<FakeWebViewController> _page(
   final page = platform.controller;
   expect(page.loads, hasLength(1));
   page.finish();
-  for (var i = 0; i < 40 && !page.scripts.any((s) => s.contains('window.__dshAppModal')); i++) {
+  for (var i = 0; i < 40 && !page.scripts.any((s) => s.contains('window.__dshAppBack = function')); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump();
-    if (!root) break;
   }
   await pumpFrames(tester, 2);
   return page;
 }
 
 void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    final old = native.WebViewPlatform.instance;
-    native.WebViewPlatform.instance = FakeNativeWebViewPlatform();
-    addTearDown(() => native.WebViewPlatform.instance = old);
-  });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  group('Lite visible modal handoff', () {
+  group('webHome owns its header; no native controls or modal/login channels', () {
     for (final adapt in [true, false]) {
-      for (final bottom in [true, false]) {
-        testWidgets('dialog hides native controls and restores the same renderer, adapt=$adapt bottom=$bottom', (
-          tester,
-        ) async {
-          final page = await _page(tester, adapt: adapt, bottom: bottom);
-          final platform = WebViewPlatform.instance as FakeWebViewPlatform;
-          final connection = find.byKey(const ValueKey('web-connection-switch'));
-          expect(page.channels, contains('DshAppModal'));
-          expect(page.scripts.where((s) => s.contains('window.__dshAppModal')), hasLength(1));
-          final before = tester.getRect(find.byKey(fakeWebViewKey));
-          final insets = page.insetsScript;
-          final native = find.byType(WebHandleButton);
-          final top = find.byKey(ValueKey(adapt ? 'web-controls-inline' : 'web-controls-seat'));
-          expect(native, findsOneWidget);
-          expect(top, bottom ? findsNothing : findsOneWidget);
-          expect(connection, bottom ? findsOneWidget : findsNothing);
-          page.post('DshAppModal', 'open');
-          await pumpFrames(tester, 2);
-          expect(native, findsNothing);
-          expect(connection, findsNothing);
-          expect(top, findsNothing);
-          expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
-          expect(tester.getRect(find.byKey(fakeWebViewKey)), before);
-          expect(page.insetsScript, insets);
-          expect(page.loads, hasLength(1));
-          page.post('DshAppModal', 'garbage');
-          await pumpFrames(tester, 2);
-          expect(native, findsNothing);
-          page.post('DshAppModal', 'closed');
-          await pumpFrames(tester, 2);
-          expect(native, findsOneWidget);
-          expect(top, bottom ? findsNothing : findsOneWidget);
-          expect(connection, bottom ? findsOneWidget : findsNothing);
-          expect(page.loads, hasLength(1));
-          expect(platform.controllers, hasLength(1));
-          expect(platform.controller, same(page));
-          expect(tester.getRect(find.byKey(fakeWebViewKey)), before);
-          expect(tester.takeException(), isNull);
-        });
-      }
+      testWidgets('root page registers neither DshAppModal nor DshAppLogin, adapt=$adapt', (tester) async {
+        final page = await _page(tester, adapt: adapt);
+        expect(page.channels, isNot(contains('DshAppModal')));
+        expect(page.channels, isNot(contains('DshAppLogin')));
+        expect(page.scripts.where((s) => s.contains('window.__dshAppModal')), isEmpty);
+        expect(page.scripts.where((s) => s.contains('__dshAppLoginFit')), isEmpty);
+        expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
+        expect(find.byKey(const ValueKey('web-login-back')), findsNothing);
+        for (final chrome in ['inline', 'seat', 'side', 'bar']) {
+          expect(find.byKey(ValueKey('web-controls-$chrome')), findsNothing);
+        }
+        expect(tester.getSize(find.byKey(fakeWebViewKey)), const Size(390, 844));
+        expect(tester.takeException(), isNull);
+      });
     }
 
-    testWidgets('sidebar keeps bottom controls reachable while real modal and keyboard still suppress them', (tester) async {
+    testWidgets('webHome keeps the full viewport through sidebar, rotation and keyboard', (tester) async {
       final page = await _page(tester);
       final platform = WebViewPlatform.instance as FakeWebViewPlatform;
       final viewport = tester.getRect(find.byKey(fakeWebViewKey));
       page.post('DshAppSidebar', 'open');
       await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsOneWidget);
-      expect(find.byKey(const ValueKey('web-connection-switch')), findsOneWidget);
-      page.post('DshAppModal', 'open');
-      page.post('DshAppSidebar', 'closed');
-      await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsNothing);
-      page.post('DshAppModal', 'closed');
-      await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsOneWidget);
-      expect(find.byKey(const ValueKey('web-connection-switch')), findsOneWidget);
-      page.post('DshAppSidebar', 'open');
-      tester.view.viewInsets = const FakeViewPadding(bottom: 600);
-      await pumpFrames(tester, 3);
-      page.post('DshAppSidebar', 'closed');
-      await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsNothing);
+      expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
+      expect(find.byKey(const ValueKey('web-connection-switch')), findsNothing);
+      tester.view.physicalSize = const Size(844, 390);
+      await pumpFrames(tester);
+      expect(tester.getSize(find.byKey(fakeWebViewKey)), const Size(844, 390));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+      await pumpFrames(tester, 5);
+      expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
+      expect(find.byKey(const ValueKey('web-controls-inline')), findsNothing);
+      expect(find.byKey(const ValueKey('web-controls-seat')), findsNothing);
       tester.view.viewInsets = const FakeViewPadding();
-      await pumpFrames(tester, 3);
-      expect(find.byType(WebHandleButton), findsOneWidget);
-      expect(platform.controllers, hasLength(1));
-      expect(page.loads, hasLength(1));
-      expect(tester.getRect(find.byKey(fakeWebViewKey)), viewport);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('modal and keyboard handoff never restores either bottom control early', (tester) async {
-      final page = await _page(tester);
-      final platform = WebViewPlatform.instance as FakeWebViewPlatform;
-      final viewport = tester.getRect(find.byKey(fakeWebViewKey));
-      final whale = find.byType(WebHandleButton);
-      final connection = find.byKey(const ValueKey('web-connection-switch'));
-      page.post('DshAppModal', 'open');
-      await pumpFrames(tester, 2);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 600);
-      tester.view.padding = const FakeViewPadding(top: 48);
-      await pumpFrames(tester, 3);
-      page.post('DshAppModal', 'closed');
-      await pumpFrames(tester, 2);
-      expect(whale, findsNothing);
-      expect(connection, findsNothing);
-      page.post('DshAppModal', 'open');
-      tester.view.viewInsets = const FakeViewPadding();
-      tester.view.padding = const FakeViewPadding(top: 48, bottom: 32);
-      await pumpFrames(tester, 3);
-      expect(whale, findsNothing);
-      expect(connection, findsNothing);
-      page.post('DshAppModal', 'closed');
-      await pumpFrames(tester, 2);
-      expect(whale, findsOneWidget);
-      expect(connection, findsOneWidget);
+      tester.view.physicalSize = const Size(390, 844);
+      await pumpFrames(tester);
       expect(platform.controllers, hasLength(1));
       expect(platform.controller, same(page));
       expect(page.loads, hasLength(1));
@@ -179,40 +95,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('navigation clears an old document modal and injects observer on the next page', (tester) async {
+    testWidgets('keyboard lifts the page root to the keyboard and leaves no native row', (tester) async {
       final page = await _page(tester);
-      page.post('DshAppModal', 'open');
-      await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsNothing);
+      final platform = WebViewPlatform.instance as FakeWebViewPlatform;
+      final viewport = tester.getRect(find.byKey(fakeWebViewKey));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await pumpFrames(tester, 5);
+      expect(find.byKey(const ValueKey('web-controls-bottom')), findsNothing);
+      expect(find.byKey(const ValueKey('web-connection-switch')), findsNothing);
+      expect(page.insetsScript, contains('#root{bottom:300.0px!important}'));
+      expect(page.insetsScript, contains('window.__dshAppKeyboard = 300.0;'));
+      tester.view.viewInsets = const FakeViewPadding();
+      await pumpFrames(tester);
+      expect(platform.controllers, hasLength(1));
+      expect(platform.controller, same(page));
+      expect(page.loads, hasLength(1));
+      expect(tester.getRect(find.byKey(fakeWebViewKey)), viewport);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('navigation does not inject a modal observer on the next page', (tester) async {
+      final page = await _page(tester);
       page.start();
       await pumpFrames(tester, 2);
-      expect(find.byType(WebHandleButton), findsOneWidget);
       page.finish();
-      for (var i = 0; i < 20 && page.scripts.where((s) => s.contains('window.__dshAppModal')).length < 2; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-        await tester.pump();
-      }
-      expect(page.scripts.where((s) => s.contains('window.__dshAppModal')), hasLength(2));
+      await pumpFrames(tester, 4);
+      expect(page.scripts.where((s) => s.contains('window.__dshAppModal')), isEmpty);
+      expect(page.channels, isNot(contains('DshAppModal')));
       expect(page.loads, hasLength(1));
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('full edition and non-root pages retain their original controls without a modal channel', (tester) async {
+  testWidgets('non-root DSH page keeps its native back control without a modal channel', (tester) async {
     final page = await _page(tester, root: false);
     expect(page.channels, isNot(contains('DshAppModal')));
     expect(page.scripts.where((s) => s.contains('window.__dshAppModal')), isEmpty);
-    expect(find.byType(WebHandleButton), findsOneWidget);
+    expect(find.byTooltip('返回'), findsOneWidget);
+    expect(page.insetsScript, isNot(contains('--dsh-app-control-height:0px')));
     expect(tester.takeException(), isNull);
   });
-
-  final node = _node();
-  test('observer reports only visible dialogs, is idempotent, and never consumes form events', () async {
-    final result = await Process.run(node!, ['test/local_web_lite/support/modal_bridge_harness.mjs']);
-    expect(result.exitCode, 0, reason: result.stderr.toString());
-    final out = jsonDecode(result.stdout as String) as Map<String, dynamic>;
-    expect(out['observeCount'], 1);
-    expect(out['messages'], ['closed', 'open', 'closed', 'open', 'closed', 'open', 'closed', 'open']);
-    expect(out['events'], unorderedEquals(['transitionend', 'animationend']));
-  }, skip: node == null ? 'node is not installed' : false);
 }

@@ -1,5 +1,7 @@
 // Keep session-header dropdowns out of the horizontally scrolling row's clip.
-// Only positions existing menus; their actions and dismissal remain the webpage's.
+// The native sidebar opener stays in [data-shell-leading]: only sizes and
+// positions existing menus, and the phone layout stylesheet aligns that
+// official control with the header. The webpage keeps its own actions.
 (function () {
   if (window.__dshAppHeaderMenus) { window.__dshAppHeaderMenus(); return; }
   var queued = false;

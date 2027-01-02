@@ -1,5 +1,6 @@
-// Lite first run keeps every file/background permission on one page. Only
-// explicit row taps open system UI; returning to the app just reads its state.
+// First-run checks are mandatory. Only explicit row taps open system UI;
+// returning reads it again. Maker switches, when supported, require a visit and
+// a separate explicit confirmation because their state is not readable.
 
 import 'dart:async';
 
@@ -14,11 +15,10 @@ import '../theme/app_icons.dart';
 import 'access_text.dart';
 
 class LitePermissionsPage extends ConsumerStatefulWidget {
-  const LitePermissionsPage({super.key, required this.onDone, this.finishing = false, this.settings = false});
+  const LitePermissionsPage({super.key, required this.onDone, this.onFinish});
 
   final VoidCallback onDone;
-  final bool finishing;
-  final bool settings;
+  final Future<void> Function()? onFinish;
 
   static const features = {AccessFeature.files, AccessFeature.background};
 
@@ -31,9 +31,10 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
   final _tried = <AccessItem>{};
   AccessItem? _opening;
   AccessItem? _confirming;
+
   bool _finishing = false;
 
-  bool get _busy => _opening != null || _confirming != null || _finishing || widget.finishing;
+  bool get _busy => _opening != null || _confirming != null || _finishing;
 
   @override
   void initState() {
@@ -68,11 +69,13 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
     });
     var opened = false;
     try {
-      opened = await ref.read(accessDriverProvider).open(item, again: again);
+      opened = await ref.read(accessDriverProvider).open(item, again: again, permissionAsked: true);
       if (!mounted) return;
       // This records a visit only, never a detected grant. A failed launch
       // must not make an unknown vendor switch look settled.
-      if (opened && item.vendor) await ref.read(accessVisitedProvider.notifier).mark(item);
+      if (opened && item.vendor) {
+        await ref.read(accessVisitedProvider.notifier).mark(item);
+      }
     } catch (_) {
       // Keep the row available for retry, with the same failure as false.
     }
@@ -86,8 +89,26 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
   Future<void> _finish() async {
     if (_busy) return;
     setState(() => _finishing = true);
+    final container = ref.container;
     try {
-      await applyFileAccess(ref.container);
+      final readings = await ref.read(accessReadingsProvider.notifier).refresh();
+      if (!mounted) return;
+      await ref.read(liteAccessConfirmedProvider.notifier).ready;
+      if (!context.mounted) return;
+      final visited = {...ref.read(accessVisitedProvider)};
+      final confirmed = {...ref.read(liteAccessConfirmedProvider)};
+      final required = accessWalk(LitePermissionsPage.features, readings.vendor);
+      if (required.isEmpty) {
+        if (mounted) _toast(context.l10n.accessFinishFailed);
+        return;
+      }
+      if (required.any((item) => accessStateOf(item, readings, visited, confirmed) != AccessState.on)) {
+        if (mounted) _toast(context.l10n.accessFinishFailed);
+        return;
+      }
+      await applyFileAccess(container);
+      if (!mounted) return;
+      await widget.onFinish?.call();
       if (mounted) widget.onDone();
     } catch (_) {
       if (mounted) _toast(context.l10n.accessFinishFailed);
@@ -97,7 +118,7 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
   }
 
   Future<void> _confirmVendor(AccessItem item) async {
-    if (_busy || !item.vendor) return;
+    if (_busy || !item.vendor || stateOf(item) == AccessState.on || !visitedItem(item)) return;
     setState(() => _confirming = item);
     try {
       await ref.read(liteAccessConfirmedProvider.notifier).confirm(item);
@@ -108,6 +129,14 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
     }
   }
 
+  AccessState? stateOf(AccessItem item, [AccessReadings? readings]) {
+    final value = readings ?? ref.read(accessReadingsProvider).value;
+    if (value == null) return null;
+    return accessStateOf(item, value, ref.read(accessVisitedProvider), ref.read(liteAccessConfirmedProvider));
+  }
+
+  bool visitedItem(AccessItem item) => ref.read(accessVisitedProvider).contains(item);
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -117,12 +146,10 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
     final rows = [
       if (readings != null)
         for (final item in accessWalk(LitePermissionsPage.features, readings.vendor))
-          if (accessStateOf(item, readings, visited) case final state?) (item, state),
+          if (accessStateOf(item, readings, visited, confirmed) case final state?) (item, state),
     ];
     return OnboardingScaffold(
       key: const ValueKey('lite-permissions-page'),
-      leading: widget.settings ? BackButton(onPressed: widget.onDone) : null,
-      showRuntime: !widget.settings,
       children: [
         OnboardingHeader(icon: AppIcons.systemAccess, title: l10n.accessPageTitle, message: l10n.accessPageSubtitle),
         const SizedBox(height: 20),
@@ -140,9 +167,9 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
                     state: state,
                     vendor: readings!.vendor,
                     busy: _busy,
-                    confirmed: item.vendor && confirmed.contains(item),
+                    confirmed: confirmed.contains(item),
                     onOpen: () => unawaited(_open(item)),
-                    onConfirm: () => unawaited(_confirmVendor(item)),
+                    onConfirm: visited.contains(item) ? () => unawaited(_confirmVendor(item)) : null,
                   ),
                 ],
               ],
@@ -154,7 +181,7 @@ class _LitePermissionsPageState extends ConsumerState<LitePermissionsPage> {
         FilledButton(
           key: const ValueKey('lite-permissions-continue'),
           onPressed: _busy ? null : () => unawaited(_finish()),
-          child: Text(widget.settings ? l10n.accessRootDone : l10n.commonContinue),
+          child: Text(l10n.commonContinue),
         ),
       ],
     );
@@ -178,7 +205,7 @@ class _PermissionRow extends StatelessWidget {
   final bool busy;
   final bool confirmed;
   final VoidCallback onOpen;
-  final VoidCallback onConfirm;
+  final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +221,7 @@ class _PermissionRow extends StatelessWidget {
         Text(item.why(l10n), style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 5),
         Text(
-          confirmed ? l10n.accessStateConfirmed : state.label(l10n),
+          state == AccessState.on && item.vendor ? l10n.accessStateConfirmed : state.label(l10n),
           key: ValueKey('lite-permission-state-${item.name}'),
           style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -210,14 +237,14 @@ class _PermissionRow extends StatelessWidget {
         disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.45),
       ),
       child: Text(
-        item.vendor ? l10n.accessViewSettings : (state == AccessState.on ? l10n.accessStateOn : l10n.accessTurnOn),
+        state == AccessState.on ? l10n.accessStateOn : (item.vendor ? l10n.accessViewSettings : l10n.accessTurnOn),
       ),
     );
     final actions = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         button,
-        if (item.vendor && !confirmed)
+        if (item.vendor && state != AccessState.on)
           TextButton(
             key: ValueKey('lite-permission-confirm-${item.name}'),
             onPressed: busy ? null : onConfirm,

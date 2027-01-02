@@ -3,14 +3,10 @@ import 'dart:convert';
 
 import 'package:dsh_app/links/launcher_entries.dart' as launcher;
 import 'package:dsh_app/links/launcher_models.dart';
-import 'package:dsh_app/runtime/runtime_bridge.dart';
-import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/connection_state.dart' as legacy;
 import 'package:dsh_app/state/host_ref.dart';
 import 'package:dsh_app/state/local_connection_state.dart';
 import 'package:dsh_app/state/local_web_sessions_state.dart';
-import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/state/web_connection_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,20 +154,6 @@ class _Official extends OfficialLocalConnectionController {
   void replace(HostConnection? connection) => state = AsyncData(connection);
   void loading() => state = const AsyncLoading();
   void failConnection() => state = AsyncError(StateError('fixture'), StackTrace.current);
-}
-
-class _Runtime extends LocalRuntimeController {
-  @override
-  LocalRuntimeState build() => const LocalRuntimeState(
-    loaded: true,
-    status: RuntimeStatus(phase: RuntimePhase.running, baseUrl: 'http://127.0.0.1:9', token: 'fixture'),
-  );
-}
-
-class _Destination extends WebConnectionController {
-  @override
-  WebConnectionState build() => const WebConnectionState(loaded: true);
-  void computer() => state = const WebConnectionState(loaded: true, mode: WebConnectionMode.computer);
 }
 
 Future<void> _settle([int count = 20]) async {
@@ -423,29 +405,6 @@ void main() {
     await refresh();
     expect(host.calls.where((call) => call == 'session/projections'), hasLength(4));
     expect(getRecents()!.single.title, 'recovered');
-  });
-
-  test('actual official owner switches to computer with no native account/bot/companion owners', () async {
-    container = ProviderContainer(
-      retry: (_, _) => null,
-      overrides: [
-        webConnectionProvider.overrideWith(_Destination.new),
-        localRuntimeProvider.overrideWith(_Runtime.new),
-        networkKicksProvider.overrideWithValue(const Stream.empty()),
-        localClientConnectorProvider.overrideWithValue(({required baseUri, required token}) async => client),
-      ],
-    );
-    container.listen(localWebRecentShortcutsProvider, (_, _) {});
-    host.rows = [_row('a', 1)];
-    await _settle();
-    expect(ids(), ['a']);
-    (container.read(webConnectionProvider.notifier) as _Destination).computer();
-    await _settle();
-    expect(getRecents(), isNull);
-    expect(host.calls, ['session/list']);
-    expect(container.exists(legacy.activeConnectionProvider), isFalse);
-    expect(container.exists(legacy.localConnectionProvider), isFalse);
-    expect(container.exists(settingsProvider), isFalse);
   });
 
   test('Lite legacy API forwards to neutral provider and remains overridable', () async {

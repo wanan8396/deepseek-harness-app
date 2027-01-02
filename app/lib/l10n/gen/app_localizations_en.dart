@@ -257,9 +257,6 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get localEnvRemoteDetail => 'Use DSH on your computer or server';
-
-  @override
   String get localEnvInstallTitle => 'Install on this phone';
 
   @override
@@ -468,59 +465,6 @@ class L10nEn extends L10n {
 
   @override
   String get pluginsQrCode => 'QR code';
-
-  @override
-  String get remoteConnectComputer => 'Connect a computer or server';
-
-  @override
-  String get remoteServerAddress => 'Server address';
-
-  @override
-  String get remoteHost => 'Host';
-
-  @override
-  String get remoteDirectoryRecent => 'Recent';
-
-  @override
-  String get remoteLanScan => 'Scan LAN';
-
-  @override
-  String get remoteLanScanning => 'Scanning LAN…';
-
-  @override
-  String get remoteLanScanFailed => 'LAN scan failed. Enter the address manually.';
-
-  @override
-  String get remoteLanNoNetwork => 'No private LAN network found. Connect to Wi-Fi and enter the address manually.';
-
-  @override
-  String get remoteLanEmpty => 'No DSH found on this LAN. Check the computer\'s --host address and port.';
-
-  @override
-  String remoteLanFound(int count) {
-    return 'Found $count DSH';
-  }
-
-  @override
-  String get remoteLanHttpWarning => 'Scans HTTP ports 3080/3090 only; enter HTTPS or custom ports manually. HTTP login credentials travel in clear text, so use it only on a trusted LAN.';
-
-  @override
-  String get remoteLanCandidateNote => 'DSH login page (identity not automatically verified)';
-
-  @override
-  String get remoteLanHelp => 'On the computer, run: dsh web --no-open --host <LAN IPv4> (default port 3080; use --trusted-host/--public-url for a hostname or proxy)';
-
-  @override
-  String get remoteLanAgents => 'After connecting, enable Agent Teams per session in the computer webpage\'s model and reasoning menu; view members under Subagents in the session panel. The phone shell only connects and displays; it does not run or schedule agents.';
-
-  @override
-  String get remotePairCameraFailed => 'The camera didn’t open. Use From photos or Paste pairing link.';
-
-  @override
-  String get remotePairConfirmTitle => 'Connect to this computer?';
-
-  @override
-  String get remotePairComputer => 'Computer';
 
   @override
   String get phoneRuntimeUpgradeBase =>
@@ -859,10 +803,6 @@ class L10nEn extends L10n {
 
   @override
   String get localWebExploreBeyond => 'Explore beyond the known';
-
-  @override
-  String get webComputerCheckConnection =>
-      'Check the phone and computer network connection and that the computer web service is running';
 
   @override
   String get webTitle => 'DSH Web';

@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:dsh_app/ui/web/startup_cover.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,44 +5,61 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/lite_harness.dart';
 
 void main() {
-  test('startup asset retains the original 40 frame looping GIF', () async {
-    final bytes = File(StartupCover.asset).readAsBytesSync();
-    expect(String.fromCharCodes(bytes.take(6)), 'GIF89a');
-    final codec = await ui.instantiateImageCodec(bytes);
-    addTearDown(codec.dispose);
-    expect(codec.frameCount, 40);
-    expect(codec.repetitionCount, -1);
-    final first = await codec.getNextFrame();
-    expect(first.image.width, 512);
-    expect(first.image.height, 768);
-    first.image.dispose();
-  });
+  for (final brightness in Brightness.values) {
+    testWidgets('startup shows an indeterminate horizontal loading bar (${brightness.name})', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(testApp(const Scaffold(body: StartupStage()), brightness: brightness));
+      await tester.pump();
+
+      final bar = find.byKey(StartupCover.progressKey);
+      expect(bar, findsOneWidget);
+      final indicator = tester.widget<LinearProgressIndicator>(bar);
+      expect(indicator.value, isNull, reason: 'waiting has no real percentage');
+      expect(indicator.minHeight, StartupCover.barHeight);
+      expect(indicator.semanticsLabel, '进度');
+      expect(find.byType(Image), findsNothing, reason: 'the old whale GIF is no longer shown');
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      final barRect = tester.getRect(bar);
+      final slogan = find.byKey(const ValueKey('local-web-startup-tagline'));
+      expect(slogan, findsOneWidget);
+      expect(find.text('探索未至之境'), findsOneWidget);
+      expect(barRect.width, StartupCover.barWidth);
+      expect(barRect.height, StartupCover.barHeight);
+      expect(tester.getRect(slogan).top, greaterThan(barRect.bottom));
+
+      final backdrop = tester.widget<ColoredBox>(
+        find.descendant(of: find.byType(StartupStage), matching: find.byType(ColoredBox)).first,
+      );
+      expect(
+        backdrop.color,
+        brightness == Brightness.dark ? StartupCover.darkBackground : StartupCover.lightBackground,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final size in [const Size(390, 844), const Size(844, 390), const Size(320, 568)]) {
-    testWidgets('cover and slogan fit below the dress at $size without loading UI', (tester) async {
+    testWidgets('loading bar and slogan fit the available area at $size', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        testApp(
-          const Scaffold(
-            body: SafeArea(child: Center(child: StartupCover())),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 900));
-      final image = find.byKey(const ValueKey('local-web-startup-cover'));
+      await tester.pumpWidget(testApp(const Scaffold(body: StartupStage())));
+      await tester.pump();
+
+      final bar = find.byKey(StartupCover.progressKey);
       final slogan = find.byKey(const ValueKey('local-web-startup-tagline'));
-      expect(image, findsOneWidget);
-      expect(find.text('探索未至之境'), findsOneWidget);
-      final style = tester.widget<Text>(slogan).style!;
-      expect(style.fontSize, 22);
-      expect(style.letterSpacing, 4);
-      expect(style.fontWeight, FontWeight.w500);
-      expect(tester.getRect(slogan).top, greaterThan(tester.getRect(image).bottom));
-      expect(tester.getRect(slogan).bottom, lessThanOrEqualTo(size.height));
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(bar, findsOneWidget);
+      expect(slogan, findsOneWidget);
+      final barRect = tester.getRect(bar);
+      final sloganRect = tester.getRect(slogan);
+      expect(barRect.width, lessThanOrEqualTo(size.width));
+      expect(barRect.left, greaterThanOrEqualTo(0));
+      expect(barRect.right, lessThanOrEqualTo(size.width));
+      expect(sloganRect.top, greaterThan(barRect.bottom));
+      expect(sloganRect.bottom, lessThanOrEqualTo(size.height));
       expect(tester.takeException(), isNull);
     });
   }

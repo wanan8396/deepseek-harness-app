@@ -15,13 +15,10 @@ import app.dsh.icons.LauncherIcons
  * the one the person chose (桌面图标) or the page colour.
  * Pure, unit-tested on the JVM; [LaunchThemeSync] applies it.
  *
- * A theme is fixed per activity, and an activity-alias can't have its own, so the manifest's
- * LaunchTheme can't know which icon is on the launcher. It shows none: the page colour alone
- * (12+: a transparent splash icon; 8–11: a window background without the icon). Android 13
- * lets an app choose the splash theme of its next launches (SplashScreen.setSplashScreenTheme):
- * there the chosen icon's own theme (LaunchTheme.Night …) is kept in place, so from then on the
- * splash shows that icon. A system that ignores the choice falls back to the blank theme, never
- * to another icon.
+ * The phone shell's loading page is the animated StartupStage GIF. The native launch window
+ * only supplies that page's colour, so it never adds a second icon-only loading page before the
+ * GIF. The chosen launcher icon still lives on the launcher; the icon splash themes remain as
+ * resources for older builds but are no longer selected.
  */
 internal object LaunchThemes {
     /** The manifest's LaunchTheme: the page colour, no icon. */
@@ -33,18 +30,20 @@ internal object LaunchThemes {
     /** Themes selectable for current launches, in R.style order of [LaunchThemeSync]. */
     val all: List<String> get() = listOf(BLANK) + LauncherIcons.variants.map(::forIcon)
 
-    /** The next system splash always follows the selected launcher icon. */
-    fun next(icon: String): String = forIcon(icon)
+    /** The next system splash uses the shared page colour, never an icon-only page. */
+    @Suppress("UNUSED_PARAMETER")
+    fun next(icon: String): String = BLANK
 
     /** Whether a launch drawn from [applied] shows [icon] in the splash. */
-    fun showsIcon(applied: String?, icon: String): Boolean = applied != null && applied == forIcon(icon)
+    @Suppress("UNUSED_PARAMETER")
+    fun showsIcon(applied: String?, icon: String): Boolean = false
 
     /** The background the splash of [applied] lays (ARGB), [dark] for the page colour. */
     fun background(dark: Boolean): Int = if (dark) PAGE_DARK else PAGE_LIGHT
 
     /** res/values{,-night}/colors.xml launch_background_top (LaunchGeometryTest keeps them equal). */
-    const val PAGE_LIGHT = 0xFFEBF1FE.toInt()
-    const val PAGE_DARK = 0xFF1D222C.toInt()
+    const val PAGE_LIGHT = 0xFFF7F8FA.toInt()
+    const val PAGE_DARK = 0xFF151517.toInt()
 }
 
 /**
@@ -83,6 +82,7 @@ internal object LaunchThemeSync {
     }
 
     private fun styleOf(name: String): Int = when (name) {
+        LaunchThemes.BLANK -> R.style.LaunchTheme
         LaunchThemes.forIcon(LauncherIcons.MIST) -> R.style.LaunchTheme_Mist
         LaunchThemes.forIcon(LauncherIcons.NIGHT) -> R.style.LaunchTheme_Night
         LaunchThemes.forIcon(LauncherIcons.FROST) -> R.style.LaunchTheme_Frost

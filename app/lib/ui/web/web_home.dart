@@ -11,92 +11,21 @@ import '../../links/launcher_entries.dart';
 import '../../links/share_intake.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/selection_state.dart';
-import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
-import '../../state/web_connection_state.dart';
 import '../notify/chat_alert_host.dart';
-import '../settings/connect_computer_page.dart';
 import 'local_web_screen.dart';
-import 'web_handle.dart';
 import 'web_target.dart';
 import 'web_view_page.dart';
 
 /// Maximum text/file payload handed to the webpage's composer in one paste.
 const maxWebComposeBytes = 16 * 1024 * 1024;
 
-/// Local integrations and computer pages have separate lifetimes and requests.
-class WebHome extends ConsumerWidget {
+/// The phone owns one local webpage and its notification/share integrations.
+class WebHome extends StatelessWidget {
   const WebHome({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final connection = ref.watch(webConnectionProvider);
-    if (!connection.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final url = connection.computerUrl;
-    if (connection.mode == WebConnectionMode.computer && url != null) {
-      return _ComputerWebHome(key: ValueKey(url), url: Uri.parse(url));
-    }
-    return const _LocalWebHome();
-  }
-}
-
-class _ComputerWebHome extends ConsumerStatefulWidget {
-  const _ComputerWebHome({super.key, required this.url});
-  final Uri url;
-
-  @override
-  ConsumerState<_ComputerWebHome> createState() => _ComputerWebHomeState();
-}
-
-class _ComputerWebHomeState extends ConsumerState<_ComputerWebHome> {
-  final _link = DshWebLink();
-
-  void _openConnectionPage() {
-    if (!mounted) return;
-    unawaited(
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const ConnectComputerPage()),
-      ),
-    );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    // Never route a pending phone-owned share or session into the computer page.
-    ref.listenManual(webOpenProvider, (_, request) {
-      if (request == null) return;
-      ref.read(webOpenProvider.notifier).taken(request);
-      final target = request.target;
-      if (request.compose != null || target.sessionId != null || target.settings == null) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
-        unawaited(_link.open(DshWebTarget(settings: target.settings)));
-      });
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final phoneLayout = ref.watch(settingsProvider.select((s) => s.webPhoneLayout));
-    return WebViewPage(
-      key: ValueKey((widget.url, phoneLayout)),
-      url: widget.url,
-      computerWeb: true,
-      title: context.l10n.webTitle,
-      subtitle: widget.url.host,
-      allowOpenExternal: true,
-      reloadAfterBackground: const Duration(seconds: 60),
-      dshWeb: true,
-      phoneLayout: phoneLayout,
-      leading: (size) => WebHandleButton(size: size, visualOffset: WebBottomHandle.contentOffset),
-      leadingAtBottom: true,
-      root: true,
-      onLoginBack: _openConnectionPage,
-      link: _link,
-    );
-  }
+  Widget build(BuildContext context) => const _LocalWebHome();
 }
 
 class _LocalWebHome extends ConsumerStatefulWidget {
@@ -176,12 +105,7 @@ class _LocalWebHomeState extends ConsumerState<_LocalWebHome> {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        LocalWebScreen(
-          handle: (size) => WebHandleButton(size: size, visualOffset: WebBottomHandle.contentOffset),
-          handleAtBottom: true,
-          link: _link,
-          onSession: _onSession,
-        ),
+        LocalWebScreen(link: _link, onSession: _onSession),
         const WebEntryHost(),
       ],
     ),
